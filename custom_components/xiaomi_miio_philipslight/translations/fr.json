@@ -8,13 +8,31 @@
           "host": "Hôte",
           "token": "Jeton",
           "name": "Nom",
-          "model": "Modèle"
+          "model": "Modèle",
+          "auto_midnight_mode": "Mode minuit automatique"
         },
         "data_description": {
           "host": "Adresse IP de la lampe.",
           "token": "Jeton de l'appareil, 32 caractères.",
           "name": "Nom affiché dans Home Assistant. Par défaut, le modèle détecté.",
-          "model": "Choisissez le modèle de la lampe, ou Auto-detect pour l'interroger sur l'appareil."
+          "model": "Choisissez le modèle de la lampe, ou Auto-detect pour l'interroger sur l'appareil.",
+          "auto_midnight_mode": "Passe automatiquement à la scène minuit quand la luminosité est entre 1 et 3 % (lampes Moonlight uniquement)."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigurer la lampe Xiaomi Philips",
+        "description": "Modifiez l'adresse IP, le jeton ou le nom de cette lampe. Le jeton doit être saisi à nouveau.",
+        "data": {
+          "host": "Hôte",
+          "token": "Jeton",
+          "name": "Nom",
+          "auto_midnight_mode": "Mode minuit automatique"
+        },
+        "data_description": {
+          "host": "Adresse IP de la lampe.",
+          "token": "Jeton de l'appareil, 32 caractères.",
+          "name": "Nom affiché dans Home Assistant. Par défaut, le modèle détecté.",
+          "auto_midnight_mode": "Passe automatiquement à la scène minuit quand la luminosité est entre 1 et 3 % (lampes Moonlight uniquement)."
         }
       }
     },
@@ -24,7 +42,23 @@
       "unsupported_model": "Le modèle détecté n'est pas pris en charge."
     },
     "abort": {
-      "already_configured": "Cette lampe est déjà configurée."
+      "already_configured": "Cette lampe est déjà configurée.",
+      "different_device": "Les informations de connexion pointent vers une autre lampe. Ce n'est pas autorisé.",
+      "reconfigure_successful": "La lampe a été reconfigurée."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options de la lampe Xiaomi Philips",
+        "description": "Ajustez le comportement de cette lampe.",
+        "data": {
+          "auto_midnight_mode": "Mode minuit automatique"
+        },
+        "data_description": {
+          "auto_midnight_mode": "Passe automatiquement à la scène minuit quand la luminosité est entre 1 et 3 % (lampes Moonlight uniquement)."
+        }
+      }
     }
   }
 }

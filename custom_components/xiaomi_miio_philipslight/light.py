@@ -196,7 +196,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
     model = data[CONF_MODEL]
     name = data.get(CONF_NAME) or model
     unique_id = entry.unique_id or f"{model}-{data.get(CONF_MAC, '')}"
-    auto_midnight_mode = data.get(CONF_AUTO_MIDNIGHT_MODE, True)
+    auto_midnight_mode = entry.options.get(
+        CONF_AUTO_MIDNIGHT_MODE,
+        data.get(CONF_AUTO_MIDNIGHT_MODE, True),
+    )
 
     if model not in MODEL_TO_DEVICE_CLASS:
         _LOGGER.error("Unsupported device model: %s", model)
