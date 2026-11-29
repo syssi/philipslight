@@ -11,9 +11,9 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/syssi/philipslight/issues",
   "requirements": [
-    "construct==2.10.68",
+    "construct>=2.10.68",
     "python-miio>=0.5.12"
   ],
-  "version": "2025.12.3.0"
+  "version": "2025.12.3.1"
 }
 
