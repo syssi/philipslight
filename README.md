@@ -1,205 +1,118 @@
 # Xiaomi Philips Lights
 
-![GitHub actions](https://github.com/syssi/philipslight/actions/workflows/ci.yaml/badge.svg)
-![GitHub stars](https://img.shields.io/github/stars/syssi/philipslight)
-![GitHub forks](https://img.shields.io/github/forks/syssi/philipslight)
-![GitHub watchers](https://img.shields.io/github/watchers/syssi/philipslight)
-[!["Buy Me A Coffee"](https://img.shields.io/badge/buy%20me%20a%20coffee-donate-yellow.svg)](https://www.buymeacoffee.com/syssi)
+![GitHub actions](https://github.com/Locodice67/philipslight/actions/workflows/ci.yaml/badge.svg)
+![GitHub stars](https://img.shields.io/github/stars/Locodice67/philipslight)
+![GitHub forks](https://img.shields.io/github/forks/Locodice67/philipslight)
 
-The component allows you to control the state of your Xiaomi Philips LED Ball Lamp, Xiaomi Philips LED Ceiling Lamp and Xiaomi Philips Eyecare Smart Lamp 2.
+Control Xiaomi Philips LED lamps, ceiling lamps and EyeCare lamps from Home Assistant.
 
-Thanks to [Rytilahti](https://github.com/rytilahti/python-mirobo) for all the work.
+This fork adds full config-entry support: UI setup, devices, entities, options and reconfigure. The upstream repository is [syssi/philipslight](https://github.com/syssi/philipslight).
 
-Please follow the instructions on [Retrieving the Access Token](https://www.home-assistant.io/integrations/xiaomi_miio/#xiaomi-cloud-tokens-extractor) to get the API token to use in the configuration.yaml file.
+Thanks to [Rytilahti](https://github.com/rytilahti/python-miio) for the original work.
 
 ## Supported devices
 
-| Name                             | Model                   | Model no.   | Specs |
-| -------------------------------- | ----------------------- | ----------- | ----- |
-| Philips Smart LED Ball           | `philips.light.bulb`      | 9290012800  | E27, 450lm, 3000K-5700K, 6.5W (12x0.37W / LED)  |
-| Philips Smart LED Bulb (Dimmable)  | `philips.light.hbulb`   | 9290020093  | E27, 806lm, 2700K, 9W  |
-| Philips Smart LED Ceiling Lamp   | `philips.light.ceiling`   |             | |
-| Philips EyeCare Smart Lamp       | `philips.light.sread1`    |             | ESP8266 version  |
-| Philips EyeCare Smart Lamp Gen2  | `philips.light.sread2`    |             | ESP32 version  |
-| Philips Moonlight Bedside Lamp   | `philips.light.moonlight` |             | |
-| Philips LED Ceiling Light 620mm  | `philips.light.zyceiling` |             | |
-| Philips Zhirui Smart LED Bulb E14 Candle Lamp  | `philips.light.candle`    | 9290018615  | **scrub**, E14, 200lm, 3000K-5700K, 4x0.25W CW + 4x0.25W WW / LED  |
-| Philips Zhirui Smart LED Bulb E14 Candle Lamp  | `philips.light.candle2`   |             | **crystal**, E14, 200lm, 3000K-5700K, 4x0.25W CW + 4x0.25W WW / LED  |
-| Philips Zhirui Desk Lamp         | `philips.light.mono1`     |             | |
-| Philips Zhirui Downlight         | `philips.light.downlight` |             | |
+| Name | Model |
+| --- | --- |
+| Philips Smart LED Ball | `philips.light.bulb` |
+| Philips Smart LED Bulb (Dimmable) | `philips.light.hbulb` |
+| Philips Smart LED Ceiling Lamp | `philips.light.ceiling` |
+| Philips LED Ceiling Light 620mm | `philips.light.zyceiling` |
+| Philips EyeCare Smart Lamp | `philips.light.sread1` |
+| Philips EyeCare Smart Lamp Gen2 | `philips.light.sread2` |
+| Philips Moonlight Bedside Lamp | `philips.light.moonlight` |
+| Philips Zhirui Smart LED Bulb E14 Candle (scrub) | `philips.light.candle` |
+| Philips Zhirui Smart LED Bulb E14 Candle (crystal) | `philips.light.candle2` |
+| Philips Zhirui Desk Lamp | `philips.light.mono1` |
+| Philips Zhirui Downlight | `philips.light.downlight` |
+
+The model can be detected automatically from the device during setup.
 
 ## Features
 
-### Philips LED Ball Lamp
-
-* Power (on, off)
-* Brightness
-* Color temperature (175...333 mireds)
-* Scene (1, 2, 3, 4)
-* Delayed turn off (Resolution in seconds)
-* Attributes
-  - model
-  - scene
-  - delayed_turn_off
-
-### Philips LED Ceiling Lamp
-
-* Power (on, off)
-* Brightness
-* Color temperature (370-175 mireds / 2700K-5700K)
-* Scene (1, 2, 3, 4)
-* Night light mode (on, off)
-* Delayed turn off (Resolution in seconds)
-* Attributes
-  - model
-  - scene
-  - delayed_turn_off
-  - night_light_mode
-  - automatic_color_temperature
-
-### Philips Eyecare Smart Lamp 2
-
-* Eyecare light (on, off)
-* Ambient light (on, off)
-* Brightness (of each light)
-* Scene (1, 2, 3, 4)
-* Night light mode (on, off)
-* Delayed turn off (Resolution in seconds)
-* Eye fatigue reminder / notification (on, off)
-* Eyecare mode (on, off)
-* Attributes
-  - model
-  - scene
-  - delayed_turn_off
-  - night_light_mode
-  - reminder
-  - eyecare_mode
-
-### Philips Moonlight Bedside Lamp
-
-* Power (on, off)
-* Brightness
-* Color
-* Color temperature (588-153 mireds / 1700K-6500K)
-* Scene (1, 2, 3, 4)
-* Attributes
-  - model
-  - scene
-  - sleep_assistant
-  - sleep_off_time
-  - total_assistant_sleep_time
-  - brand_sleep
-  - brand
+- Power on/off, brightness.
+- Color temperature (model dependent, 1700K-6600K on Moonlight).
+- Color (Moonlight and bulb models).
+- Scenes (model dependent).
+- Delayed turn off (model dependent).
+- Night light mode, eyecare mode and reminder (EyeCare models).
+- Attributes: model, scene, delayed turn off, night light mode, reminder, eyecare mode, sleep assistant (Moonlight).
 
 ## Install
 
-You can install this custom component by adding this repository ([https://github.com/syssi/philipslight](https://github.com/syssi/philipslight/)) to [HACS](https://hacs.xyz/) in the settings menu of HACS first. You will find the custom component in the integration menu afterwards, look for 'Xiaomi Philips Lights Integration'. Alternatively, you can install it manually by copying the custom_component folder to your Home Assistant configuration folder.
+### HACS
+
+1. Open HACS, then **Integrations**.
+2. Open the menu, choose **Custom repositories**.
+3. Add `https://github.com/Locodice67/philipslight` with category **Integration**.
+4. Install **Xiaomi Philips Lights** and restart Home Assistant.
+
+### Manual
+
+Copy `custom_components/xiaomi_miio_philipslight` into your Home Assistant `config/custom_components` directory and restart Home Assistant.
 
 ## Setup
 
-```
-# configuration.yaml
+The integration is configured from the UI:
 
-light:
-  - platform: xiaomi_miio_philipslight
-    name: Xiaomi Philips Smart LED Ball
-    host: 192.168.130.67
-    token: da548d86f55996413d82eea94279d2ff
-    model: philips.light.bulb
-  - platform: xiaomi_miio_philipslight
-    name: Xiaomi Philips Smart LED Ceiling Lamp
-    host: 192.168.130.68
-    token: 439e1a89ee5648d20482afa7839ef2ee
-    model: philips.light.ceiling
-  - platform: xiaomi_miio_philipslight
-    name: Xiaomi Philips EyeCare Smart Lamp 2
-    host: 192.168.130.69
-    token: e8b19da37825a3056e84c522f05efce0
-    model: philips.light.sread1
-```
+1. Go to **Settings > Devices & services**.
+2. Select **Add integration** and choose **Lampes Xiaomi Philips** / **Xiaomi Philips Lights**.
+3. Enter:
+   - **Host**: IP address of the lamp.
+   - **Token**: 32-character API token. See the [Xiaomi cloud token extractor](https://www.home-assistant.io/integrations/xiaomi_miio/#xiaomi-cloud-tokens-extractor).
+   - **Name**: optional, defaults to the detected model.
+   - **Model**: keep **Auto-detect** unless detection fails.
+   - **Automatic Midnight mode**: Moonlight only, switches to scene 6 at 1-3% brightness.
+4. Submit. A device and its entities are created.
 
-Configuration variables:
-- **host** (*Required*): The IP of your light.
-- **token** (*Required*): The API token of your light.
-- **name** (*Optional*): The name of your light.
-- **model** (*Optional*): The model of your light. Valid values are `philips.light.sread1`, `philips.light.ceiling`, `philips.light.zyceiling`, `philips.light.moonlight`, `philips.light.bulb`, `philips.light.candle`, `philips.light.candle2`, `philips.light.mono1` and `philips.light.downlight`. This setting can be used to bypass the device model detection and is recommended if your device isn't always available.
+### Options and reconfigure
+
+- **Configure** on the entry opens the options: automatic Midnight mode.
+- **Reconfigure** updates host, token, name or automatic Midnight mode without deleting the entry.
+
+### Migrating from YAML
+
+Remove any `light: - platform: xiaomi_miio_philipslight` block **before** adding the UI entry. Keeping both creates a `unique_id` collision and the config-entry entity is rejected.
 
 ## Debugging
 
-If the custom component doesn't work out of the box for your device please update your configuration to increase the log level:
-
-```
+```yaml
 logger:
-  default: warn
+  default: warning
   logs:
     custom_components.xiaomi_miio_philipslight: debug
     miio: debug
 ```
 
-## Platform services
+## Services
 
-#### Service `xiaomi_miio_philipslight.light_set_scene`
+All services accept `entity_id`, `device_id`, `area_id` or `label_id` as target. Without a target, all configured lamps are used.
 
-Set one of the 4 available fixed scenes.
+| Service | Description |
+| --- | --- |
+| `xiaomi_miio_philipslight.light_set_scene` | Set a scene, 1 to 6. Model dependent. |
+| `xiaomi_miio_philipslight.light_set_delayed_turn_off` | Turn off after a delay. Not supported by Moonlight. |
+| `xiaomi_miio_philipslight.light_reminder_on` | Enable the eye fatigue reminder. EyeCare only. |
+| `xiaomi_miio_philipslight.light_reminder_off` | Disable the eye fatigue reminder. EyeCare only. |
+| `xiaomi_miio_philipslight.light_night_light_mode_on` | Enable night light mode. EyeCare only. |
+| `xiaomi_miio_philipslight.light_night_light_mode_off` | Disable night light mode. EyeCare only. |
+| `xiaomi_miio_philipslight.light_eyecare_mode_on` | Enable eyecare mode. EyeCare only. |
+| `xiaomi_miio_philipslight.light_eyecare_mode_off` | Disable eyecare mode. EyeCare only. |
 
-| Service data attribute    | Optional | Description                                           |
-|---------------------------|----------|-------------------------------------------------------|
-| `entity_id`               |      yes | Only act on a specific light. Else targets all.       |
-| `scene`                   |       no | Scene, between 1 and 4.                               |
+Unsupported combinations raise a Home Assistant error instead of silently doing nothing.
 
-#### Service `xiaomi_miio_philipslight.light_set_delayed_turn_off`
+Example:
 
-Delayed turn off.
+```yaml
+action: xiaomi_miio_philipslight.light_set_scene
+target:
+  area_id: chambre_parentale
+data:
+  scene: 2
+```
 
-| Service data attribute    | Optional | Description                                                                      |
-|---------------------------|----------|----------------------------------------------------------------------------------|
-| `entity_id`               |      yes | Only act on a specific light. Else targets all.                                  |
-| `time_period`             |       no | Time period for the delayed turn off. Valid values are 5, '0:05', {'minutes': 5} |
+## Notes
 
-#### Service `xiaomi_miio_philipslight.light_reminder_on` (Eyecare Smart Lamp 2 only)
-
-Enable the eye fatigue reminder/notification.
-
-| Service data attribute    | Optional | Description                                           |
-|---------------------------|----------|-------------------------------------------------------|
-| `entity_id`               |      yes | Only act on a specific light. Else targets all.       |
-
-#### Service `xiaomi_miio_philipslight.light_reminder_off` (Eyecare Smart Lamp 2 only)
-
-Disable the eye fatigue reminder/notification.
-
-| Service data attribute    | Optional | Description                                           |
-|---------------------------|----------|-------------------------------------------------------|
-| `entity_id`               |      yes | Only act on a specific light. Else targets all.       |
-
-#### Service `xiaomi_miio_philipslight.light_night_light_mode_on` (Eyecare Smart Lamp 2 only)
-
-Turn the smart night light mode on.
-
-| Service data attribute    | Optional | Description                                           |
-|---------------------------|----------|-------------------------------------------------------|
-| `entity_id`               |      yes | Only act on a specific light. Else targets all.       |
-
-#### Service `xiaomi_miio_philipslight.light_night_light_mode_off` (Eyecare Smart Lamp 2 only)
-
-Turn the smart night light mode off.
-
-| Service data attribute    | Optional | Description                                           |
-|---------------------------|----------|-------------------------------------------------------|
-| `entity_id`               |      yes | Only act on a specific light. Else targets all.       |
-
-#### Service `xiaomi_miio_philipslight.light_eyecare_mode_on` (Eyecare Smart Lamp 2 only)
-
-Turn the eyecare mode on.
-
-| Service data attribute    | Optional | Description                                           |
-|---------------------------|----------|-------------------------------------------------------|
-| `entity_id`               |      yes | Only act on a specific light. Else targets all.       |
-
-#### Service `xiaomi_miio_philipslight.light_eyecare_mode_off` (Eyecare Smart Lamp 2 only)
-
-Turn the eyecare mode off.
-
-| Service data attribute    | Optional | Description                                           |
-|---------------------------|----------|-------------------------------------------------------|
-| `entity_id`               |      yes | Only act on a specific light. Else targets all.       |
+- Version and changelog: [releases](https://github.com/Locodice67/philipslight/releases).
+- Polling interval: 2 minutes (miio devices are slow to answer).
+- The upstream PR for the config-entry work is [syssi/philipslight#83](https://github.com/syssi/philipslight/pull/83).

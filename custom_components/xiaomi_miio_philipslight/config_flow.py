@@ -11,6 +11,7 @@ from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
+    OptionsFlowWithReload,
 )
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_TOKEN
 from homeassistant.core import HomeAssistant, callback
@@ -140,10 +141,15 @@ class XiaomiPhilipsLightConfigFlow(ConfigFlow, domain=DOMAIN):
 
                 name = user_input.get(CONF_NAME) or device_info.model
                 data = _entry_data(host, token, name, device_info)
-                data[CONF_AUTO_MIDNIGHT_MODE] = user_input.get(
-                    CONF_AUTO_MIDNIGHT_MODE, True
+                return self.async_create_entry(
+                    title=name,
+                    data=data,
+                    options={
+                        CONF_AUTO_MIDNIGHT_MODE: user_input.get(
+                            CONF_AUTO_MIDNIGHT_MODE, True
+                        )
+                    },
                 )
-                return self.async_create_entry(title=name, data=data)
 
         return self.async_show_form(
             step_id="user",
@@ -180,9 +186,10 @@ class XiaomiPhilipsLightConfigFlow(ConfigFlow, domain=DOMAIN):
                     title=name,
                     data_updates=_entry_data(host, token, name, device_info),
                     options={
+                        **entry.options,
                         CONF_AUTO_MIDNIGHT_MODE: user_input.get(
                             CONF_AUTO_MIDNIGHT_MODE, True
-                        )
+                        ),
                     },
                 )
 
@@ -210,7 +217,7 @@ class XiaomiPhilipsLightConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
-class XiaomiPhilipsOptionsFlow(OptionsFlow):
+class XiaomiPhilipsOptionsFlow(OptionsFlowWithReload):
     """Options for a configured lamp."""
 
     async def async_step_init(

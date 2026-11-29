@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
 from .const import DATA_KEY, DOMAIN, SERVICES
 
-PLATFORMS = ["light"]
+PLATFORMS = [Platform.LIGHT]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -23,7 +23,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if unloaded:
         hosts = hass.data.get(DATA_KEY)
         if isinstance(hosts, dict):
-            hosts.pop(entry.data.get(CONF_HOST), None)
+            hosts.pop(entry.entry_id, None)
             if not hosts:
                 hass.data.pop(DATA_KEY, None)
                 for service in SERVICES:

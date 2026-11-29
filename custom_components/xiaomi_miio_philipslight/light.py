@@ -17,9 +17,22 @@ from homeassistant.components.light import (
     ColorMode,
     LightEntity,
 )
-from homeassistant.const import ATTR_ENTITY_ID, CONF_HOST, CONF_NAME, CONF_TOKEN
-from homeassistant.exceptions import PlatformNotReady
+from homeassistant.const import (
+    ATTR_AREA_ID,
+    ATTR_DEVICE_ID,
+    ATTR_ENTITY_ID,
+    ATTR_LABEL_ID,
+    CONF_HOST,
+    CONF_NAME,
+    CONF_TOKEN,
+)
+from homeassistant.exceptions import (
+    ConfigEntryError,
+    HomeAssistantError,
+    PlatformNotReady,
+)
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.service import async_extract_entities
 from homeassistant.util import color, dt
 from miio import (
     Ceil,
@@ -93,7 +106,16 @@ SERVICE_NIGHT_LIGHT_MODE_OFF = "light_night_light_mode_off"
 SERVICE_EYECARE_MODE_ON = "light_eyecare_mode_on"
 SERVICE_EYECARE_MODE_OFF = "light_eyecare_mode_off"
 
-XIAOMI_MIIO_SERVICE_SCHEMA = vol.Schema({vol.Optional(ATTR_ENTITY_ID): cv.entity_ids})
+TARGET_KEYS = {ATTR_ENTITY_ID, ATTR_DEVICE_ID, ATTR_AREA_ID, ATTR_LABEL_ID}
+
+XIAOMI_MIIO_SERVICE_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_ENTITY_ID): cv.entity_ids,
+        vol.Optional(ATTR_DEVICE_ID): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional(ATTR_AREA_ID): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional(ATTR_LABEL_ID): vol.All(cv.ensure_list, [cv.string]),
+    }
+)
 
 SERVICE_SCHEMA_SET_SCENE = XIAOMI_MIIO_SERVICE_SCHEMA.extend(
     {vol.Required(ATTR_SCENE): vol.All(vol.Coerce(int), vol.Clamp(min=1, max=6))}
@@ -147,7 +169,7 @@ GENERIC_MODELS = {"philips.light.mono1", "philips.light.hbulb"}
 
 
 def _async_create_light_entities(
-    hass, host, token, name, model, unique_id, auto_midnight_mode
+    hass, key, host, token, name, model, unique_id, auto_midnight_mode
 ):
     """Build the light entities for a model and register them in hass.data."""
     light = MODEL_TO_DEVICE_CLASS[model](host, token)
@@ -156,7 +178,7 @@ def _async_create_light_entities(
     if model in EYECARE_MODELS:
         primary_device = XiaomiPhilipsEyecareLamp(name, light, model, unique_id)
         devices.append(primary_device)
-        hass.data[DATA_KEY][host] = primary_device
+        hass.data[DATA_KEY][key] = primary_device
 
         secondary_device = XiaomiPhilipsEyecareLampAmbientLight(
             name, light, model, unique_id
@@ -167,21 +189,21 @@ def _async_create_light_entities(
     elif model in CEILING_MODELS:
         device = XiaomiPhilipsCeilingLamp(name, light, model, unique_id)
         devices.append(device)
-        hass.data[DATA_KEY][host] = device
+        hass.data[DATA_KEY][key] = device
     elif model == "philips.light.moonlight":
         device = XiaomiPhilipsMoonlightLamp(
             name, light, model, unique_id, auto_midnight_mode
         )
         devices.append(device)
-        hass.data[DATA_KEY][host] = device
+        hass.data[DATA_KEY][key] = device
     elif model in BULB_MODELS:
         device = XiaomiPhilipsBulb(name, light, model, unique_id)
         devices.append(device)
-        hass.data[DATA_KEY][host] = device
+        hass.data[DATA_KEY][key] = device
     elif model in GENERIC_MODELS:
         device = XiaomiPhilipsGenericLight(name, light, model, unique_id)
         devices.append(device)
-        hass.data[DATA_KEY][host] = device
+        hass.data[DATA_KEY][key] = device
 
     return devices
 
@@ -202,11 +224,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
     )
 
     if model not in MODEL_TO_DEVICE_CLASS:
-        _LOGGER.error("Unsupported device model: %s", model)
-        return
+        raise ConfigEntryError(f"Unsupported device model: {model}")
 
     devices = _async_create_light_entities(
-        hass, host, token, name, model, unique_id, auto_midnight_mode
+        hass, entry.entry_id, host, token, name, model, unique_id, auto_midnight_mode
     )
 
     device_info = DeviceInfo(
@@ -265,7 +286,7 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
         return False
 
     devices = _async_create_light_entities(
-        hass, host, token, name, model, unique_id, auto_midnight_mode
+        hass, host, host, token, name, model, unique_id, auto_midnight_mode
     )
 
     async_add_entities(devices, update_before_add=True)
@@ -280,31 +301,34 @@ def _async_register_services(hass):
 
     async def async_service_handler(service):
         """Map services to methods on Xiaomi Philips Lights."""
-        method = SERVICE_TO_METHOD.get(service.service)
+        method = SERVICE_TO_METHOD[service.service]
         params = {
-            key: value for key, value in service.data.items() if key != ATTR_ENTITY_ID
+            key: value for key, value in service.data.items() if key not in TARGET_KEYS
         }
-        entity_ids = service.data.get(ATTR_ENTITY_ID)
-        if entity_ids:
-            target_devices = [
-                dev
-                for dev in hass.data[DATA_KEY].values()
-                if dev.entity_id in entity_ids
-            ]
+        devices = list(hass.data.get(DATA_KEY, {}).values())
+
+        if TARGET_KEYS.isdisjoint(service.data):
+            target_devices = devices
         else:
-            target_devices = hass.data[DATA_KEY].values()
+            target_devices = await async_extract_entities(devices, service)
 
         update_tasks = []
+        handled = False
         for target_device in target_devices:
-            if not hasattr(target_device, method["method"]):
+            method_name = method["method"]
+            if not hasattr(target_device, method_name):
                 continue
-            await getattr(target_device, method["method"])(**params)
-            update_tasks.append(
-                asyncio.create_task(target_device.async_update_ha_state(True))
+            handled = True
+            await getattr(target_device, method_name)(**params)
+            update_tasks.append(target_device.async_update_ha_state(True))
+
+        if not handled:
+            raise HomeAssistantError(
+                f"Service {service.service} is not supported by the targeted lamp(s)"
             )
 
         if update_tasks:
-            await asyncio.wait(update_tasks)
+            await asyncio.gather(*update_tasks)
 
     for xiaomi_miio_service in SERVICE_TO_METHOD:
         schema = SERVICE_TO_METHOD[xiaomi_miio_service].get(
@@ -516,13 +540,6 @@ class XiaomiPhilipsBulb(XiaomiPhilipsGenericLight):
         self._color_temp_command_lock = asyncio.Lock()
 
     @property
-    def color_temp(self):
-        """Return the color temperature with fallback."""
-        if self._color_temp is None:
-            return int((self.max_color_temp_kelvin + self.min_color_temp_kelvin) / 2)
-        return self._color_temp
-
-    @property
     def color_temp_kelvin(self):
         """Return the color temperature in Kelvin with fallback."""
         if self._color_temp is None:
@@ -730,16 +747,6 @@ class XiaomiPhilipsCeilingLamp(XiaomiPhilipsBulb):
         self._state_attrs.update(
             {ATTR_NIGHT_LIGHT_MODE: None, ATTR_AUTOMATIC_COLOR_TEMPERATURE: None}
         )
-
-    @property
-    def min_color_temp_kelvin(self):
-        """Return the warmest color_temp that this light supports."""
-        return 3000
-
-    @property
-    def max_color_temp_kelvin(self):
-        """Return the coldest color_temp that this light supports."""
-        return 5700
 
     async def async_update(self):
         """Fetch state from the device."""
@@ -1107,7 +1114,6 @@ class XiaomiPhilipsMoonlightLamp(XiaomiPhilipsBulb):
                 if result:
                     self._state = True
                     self._brightness = brightness
-                    self._scene = 6
                     return
                 else:
                     _LOGGER.error(
@@ -1168,5 +1174,5 @@ class XiaomiPhilipsMoonlightLamp(XiaomiPhilipsBulb):
         )
 
     async def async_set_delayed_turn_off(self, time_period: timedelta):
-        """Set delayed turn off. Unsupported."""
-        return
+        """Set delayed turn off. Unsupported on Moonlight lamps."""
+        raise HomeAssistantError("Delayed turn off is not supported by this model")
