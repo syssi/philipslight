@@ -1,0 +1,30 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Xiaomi Philips Light",
+        "description": "Enter the IP address and the 32-character token of the lamp. Keep the model on Auto-detect to read it from the device.",
+        "data": {
+          "host": "Host",
+          "token": "Token",
+          "name": "Name",
+          "model": "Model"
+        },
+        "data_description": {
+          "host": "IP address of the lamp.",
+          "token": "32-character device token.",
+          "name": "Name shown in Home Assistant. Defaults to the detected model.",
+          "model": "Select the lamp model, or Auto-detect to query it from the device."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Unable to connect to the device. Check the host and the token.",
+      "model_mismatch": "The selected model does not match the model reported by the device.",
+      "unsupported_model": "The detected model is not supported."
+    },
+    "abort": {
+      "already_configured": "This lamp is already configured."
+    }
+  }
+}

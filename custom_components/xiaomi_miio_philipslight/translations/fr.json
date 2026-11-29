@@ -1,0 +1,30 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Lampe Xiaomi Philips",
+        "description": "Saisissez l'adresse IP et le jeton de 32 caractères de la lampe. Laissez le modèle sur Auto-detect pour le lire depuis l'appareil.",
+        "data": {
+          "host": "Hôte",
+          "token": "Jeton",
+          "name": "Nom",
+          "model": "Modèle"
+        },
+        "data_description": {
+          "host": "Adresse IP de la lampe.",
+          "token": "Jeton de l'appareil, 32 caractères.",
+          "name": "Nom affiché dans Home Assistant. Par défaut, le modèle détecté.",
+          "model": "Choisissez le modèle de la lampe, ou Auto-detect pour l'interroger sur l'appareil."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Connexion à l'appareil impossible. Vérifiez l'hôte et le jeton.",
+      "model_mismatch": "Le modèle sélectionné ne correspond pas au modèle rapporté par l'appareil.",
+      "unsupported_model": "Le modèle détecté n'est pas pris en charge."
+    },
+    "abort": {
+      "already_configured": "Cette lampe est déjà configurée."
+    }
+  }
+}

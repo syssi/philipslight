@@ -19,6 +19,7 @@ from homeassistant.components.light import (
 )
 from homeassistant.const import ATTR_ENTITY_ID, CONF_HOST, CONF_NAME, CONF_TOKEN
 from homeassistant.exceptions import PlatformNotReady
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import color, dt
 from miio import (
     Ceil,
@@ -30,35 +31,28 @@ from miio import (
     PhilipsMoonlight,
 )
 
+from .const import (
+    CONF_AUTO_MIDNIGHT_MODE,
+    CONF_FIRMWARE,
+    CONF_MAC,
+    CONF_MODEL,
+    DOMAIN,
+    SUPPORTED_MODELS,
+)
+
 _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_NAME = "Xiaomi Philips Light"
 DATA_KEY = "light.xiaomi_miio_philipslight"
-DOMAIN = "xiaomi_miio_philipslight"
 
-CONF_MODEL = "model"
-CONF_AUTO_MIDNIGHT_MODE = "auto_midnight_mode"
+SCAN_INTERVAL = timedelta(minutes=2)
 
 PLATFORM_SCHEMA = PLATFORM_SCHEMA.extend(
     {
         vol.Required(CONF_HOST): cv.string,
         vol.Required(CONF_TOKEN): vol.All(cv.string, vol.Length(min=32, max=32)),
         vol.Optional(CONF_NAME, default=DEFAULT_NAME): cv.string,
-        vol.Optional(CONF_MODEL): vol.In(
-            [
-                "philips.light.sread1",
-                "philips.light.sread2",
-                "philips.light.ceiling",
-                "philips.light.zyceiling",
-                "philips.light.moonlight",
-                "philips.light.bulb",
-                "philips.light.candle",
-                "philips.light.candle2",
-                "philips.light.mono1",
-                "philips.light.downlight",
-                "philips.light.hbulb",
-            ]
-        ),
+        vol.Optional(CONF_MODEL): vol.In(SUPPORTED_MODELS),
         vol.Optional(CONF_AUTO_MIDNIGHT_MODE, default=True): cv.boolean,
     }
 )
@@ -151,46 +145,10 @@ BULB_MODELS = {
 GENERIC_MODELS = {"philips.light.mono1", "philips.light.hbulb"}
 
 
-async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
-    """Set up the light from config."""
-    hass.data.setdefault(DATA_KEY, {})
-
-    host = config[CONF_HOST]
-    token = config[CONF_TOKEN]
-    name = config[CONF_NAME]
-    model = config.get(CONF_MODEL)
-    auto_midnight_mode = config.get(CONF_AUTO_MIDNIGHT_MODE)
-
-    _LOGGER.info("Initializing with host %s (token %s...)", host, token[:5])
-
-    # Always fetch device info: needed for unique_id (even when the model is
-    # set explicitly in the config), and for model auto-detection otherwise.
-    try:
-        miio_device = Device(host, token)
-        device_info = await hass.async_add_executor_job(miio_device.info)
-    except DeviceException as ex:
-        raise PlatformNotReady from ex
-
-    if model is None:
-        model = device_info.model
-        _LOGGER.info(
-            "%s %s %s detected",
-            model,
-            device_info.firmware_version,
-            device_info.hardware_version,
-        )
-
-    unique_id = f"{model}-{device_info.mac_address}"
-
-    if model not in MODEL_TO_DEVICE_CLASS:
-        _LOGGER.error(
-            "Unsupported device found! Please create an issue at "
-            "https://github.com/syssi/philipslight/issues "
-            "and provide the following data: %s",
-            model,
-        )
-        return False
-
+def _async_create_light_entities(
+    hass, host, token, name, model, unique_id, auto_midnight_mode
+):
+    """Build the light entities for a model and register them in hass.data."""
     light = MODEL_TO_DEVICE_CLASS[model](host, token)
     devices = []
 
@@ -223,6 +181,88 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
         device = XiaomiPhilipsGenericLight(name, light, model, unique_id)
         devices.append(device)
         hass.data[DATA_KEY][host] = device
+
+    return devices
+
+
+async def async_setup_entry(hass, entry, async_add_entities):
+    """Set up the light platform from a config entry."""
+    hass.data.setdefault(DATA_KEY, {})
+
+    data = entry.data
+    host = data[CONF_HOST]
+    token = data[CONF_TOKEN]
+    model = data[CONF_MODEL]
+    name = data.get(CONF_NAME) or model
+    unique_id = entry.unique_id or f"{model}-{data.get(CONF_MAC, '')}"
+    auto_midnight_mode = data.get(CONF_AUTO_MIDNIGHT_MODE, True)
+
+    if model not in MODEL_TO_DEVICE_CLASS:
+        _LOGGER.error("Unsupported device model: %s", model)
+        return
+
+    devices = _async_create_light_entities(
+        hass, host, token, name, model, unique_id, auto_midnight_mode
+    )
+
+    device_info = DeviceInfo(
+        identifiers={(DOMAIN, unique_id)},
+        manufacturer="Xiaomi",
+        model=model,
+        name=name,
+        sw_version=data.get(CONF_FIRMWARE) or None,
+    )
+    for device in devices:
+        device._attr_device_info = device_info
+
+    async_add_entities(devices, update_before_add=True)
+
+    _async_register_services(hass)
+
+
+async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
+    """Set up the light from config."""
+    hass.data.setdefault(DATA_KEY, {})
+
+    host = config[CONF_HOST]
+    token = config[CONF_TOKEN]
+    name = config[CONF_NAME]
+    model = config.get(CONF_MODEL)
+    auto_midnight_mode = config.get(CONF_AUTO_MIDNIGHT_MODE)
+
+    _LOGGER.info("Initializing with host %s", host)
+
+    # Always fetch device info: needed for unique_id (even when the model is
+    # set explicitly in the config), and for model auto-detection otherwise.
+    try:
+        miio_device = Device(host, token)
+        device_info = await hass.async_add_executor_job(miio_device.info)
+    except DeviceException as ex:
+        raise PlatformNotReady from ex
+
+    if model is None:
+        model = device_info.model
+        _LOGGER.info(
+            "%s %s %s detected",
+            model,
+            device_info.firmware_version,
+            device_info.hardware_version,
+        )
+
+    unique_id = f"{model}-{device_info.mac_address}"
+
+    if model not in MODEL_TO_DEVICE_CLASS:
+        _LOGGER.error(
+            "Unsupported device found! Please create an issue at "
+            "https://github.com/syssi/philipslight/issues "
+            "and provide the following data: %s",
+            model,
+        )
+        return False
+
+    devices = _async_create_light_entities(
+        hass, host, token, name, model, unique_id, auto_midnight_mode
+    )
 
     async_add_entities(devices, update_before_add=True)
 
