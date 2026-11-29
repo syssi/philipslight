@@ -603,7 +603,8 @@ class XiaomiPhilipsBulb(XiaomiPhilipsGenericLight):
 
             if (
                 self._pending_color_temp_cct is not None
-                and abs(raw_color_temp - self._pending_color_temp_cct) <= COLOR_TEMP_CONFIRM_TOLERANCE_CCT
+                and abs(raw_color_temp - self._pending_color_temp_cct)
+                <= COLOR_TEMP_CONFIRM_TOLERANCE_CCT
             ):
                 self._color_temp = self._pending_color_temp
                 self._clear_pending_color_temp()
@@ -661,7 +662,9 @@ class XiaomiPhilipsBulb(XiaomiPhilipsGenericLight):
                 self._brightness = brightness
             elif result is False:
                 self._clear_pending_color_temp(token)
-                _LOGGER.debug("Color temperature command failed. Waiting for next device state update.")
+                _LOGGER.debug(
+                    "Color temperature command failed. Waiting for next device state update."
+                )
 
         elif ATTR_COLOR_TEMP_KELVIN in kwargs:
             _LOGGER.debug(
@@ -681,7 +684,9 @@ class XiaomiPhilipsBulb(XiaomiPhilipsGenericLight):
 
             if result is False:
                 self._clear_pending_color_temp(token)
-                _LOGGER.debug("Color temperature command failed. Waiting for next device state update.")
+                _LOGGER.debug(
+                    "Color temperature command failed. Waiting for next device state update."
+                )
 
         elif ATTR_BRIGHTNESS in kwargs:
             brightness = kwargs[ATTR_BRIGHTNESS]
@@ -1060,7 +1065,9 @@ class XiaomiPhilipsMoonlightLamp(XiaomiPhilipsBulb):
                 self._brightness = brightness
             elif result is False:
                 self._clear_pending_color_temp(token)
-                _LOGGER.debug("Color temperature command failed. Waiting for next device state update.")
+                _LOGGER.debug(
+                    "Color temperature command failed. Waiting for next device state update."
+                )
 
         elif ATTR_HS_COLOR in kwargs:
             _LOGGER.debug("Setting color: %s", rgb)
@@ -1090,7 +1097,9 @@ class XiaomiPhilipsMoonlightLamp(XiaomiPhilipsBulb):
 
             if result is False:
                 self._clear_pending_color_temp(token)
-                _LOGGER.debug("Color temperature command failed. Waiting for next device state update.")
+                _LOGGER.debug(
+                    "Color temperature command failed. Waiting for next device state update."
+                )
 
         elif ATTR_BRIGHTNESS in kwargs:
             brightness = kwargs[ATTR_BRIGHTNESS]

@@ -202,9 +202,7 @@ class XiaomiPhilipsLightConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_HOST, default=entry.data.get(CONF_HOST)): str,
-                    vol.Required(CONF_TOKEN): vol.All(
-                        str, vol.Length(min=32, max=32)
-                    ),
+                    vol.Required(CONF_TOKEN): vol.All(str, vol.Length(min=32, max=32)),
                     vol.Optional(
                         CONF_NAME, default=entry.data.get(CONF_NAME) or ""
                     ): str,
