@@ -1,4 +1,5 @@
 {
+  "title": "Lampes Xiaomi Philips",
   "config": {
     "step": {
       "user": {
@@ -9,14 +10,14 @@
           "token": "Jeton",
           "name": "Nom",
           "model": "Modèle",
-          "auto_midnight_mode": "Mode minuit automatique"
+          "auto_midnight_mode": "Mode Midnight automatique"
         },
         "data_description": {
           "host": "Adresse IP de la lampe.",
           "token": "Jeton de l'appareil, 32 caractères.",
           "name": "Nom affiché dans Home Assistant. Par défaut, le modèle détecté.",
           "model": "Choisissez le modèle de la lampe, ou Auto-detect pour l'interroger sur l'appareil.",
-          "auto_midnight_mode": "Passe automatiquement à la scène minuit quand la luminosité est entre 1 et 3 % (lampes Moonlight uniquement)."
+          "auto_midnight_mode": "Passe automatiquement à la scène Midnight quand la luminosité est entre 1 et 3 % (lampes Moonlight uniquement)."
         }
       },
       "reconfigure": {
@@ -26,13 +27,13 @@
           "host": "Hôte",
           "token": "Jeton",
           "name": "Nom",
-          "auto_midnight_mode": "Mode minuit automatique"
+          "auto_midnight_mode": "Mode Midnight automatique"
         },
         "data_description": {
           "host": "Adresse IP de la lampe.",
           "token": "Jeton de l'appareil, 32 caractères.",
           "name": "Nom affiché dans Home Assistant. Par défaut, le modèle détecté.",
-          "auto_midnight_mode": "Passe automatiquement à la scène minuit quand la luminosité est entre 1 et 3 % (lampes Moonlight uniquement)."
+          "auto_midnight_mode": "Passe automatiquement à la scène Midnight quand la luminosité est entre 1 et 3 % (lampes Moonlight uniquement)."
         }
       }
     },
@@ -53,10 +54,10 @@
         "title": "Options de la lampe Xiaomi Philips",
         "description": "Ajustez le comportement de cette lampe.",
         "data": {
-          "auto_midnight_mode": "Mode minuit automatique"
+          "auto_midnight_mode": "Mode Midnight automatique"
         },
         "data_description": {
-          "auto_midnight_mode": "Passe automatiquement à la scène minuit quand la luminosité est entre 1 et 3 % (lampes Moonlight uniquement)."
+          "auto_midnight_mode": "Passe automatiquement à la scène Midnight quand la luminosité est entre 1 et 3 % (lampes Moonlight uniquement)."
         }
       }
     }
