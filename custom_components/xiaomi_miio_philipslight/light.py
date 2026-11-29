@@ -36,6 +36,7 @@ from .const import (
     CONF_FIRMWARE,
     CONF_MAC,
     CONF_MODEL,
+    DATA_KEY,
     DOMAIN,
     SUPPORTED_MODELS,
 )
@@ -43,8 +44,8 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_NAME = "Xiaomi Philips Light"
-DATA_KEY = "light.xiaomi_miio_philipslight"
 
+# Match the previous YAML scan_interval (2 min); miio devices are slow to answer.
 SCAN_INTERVAL = timedelta(minutes=2)
 
 PLATFORM_SCHEMA = PLATFORM_SCHEMA.extend(

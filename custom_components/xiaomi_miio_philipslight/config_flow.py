@@ -40,7 +40,7 @@ MODEL_SELECTOR = SelectSelector(
 STEP_USER_DATA_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_HOST): str,
-        vol.Required(CONF_TOKEN): str,
+        vol.Required(CONF_TOKEN): vol.All(str, vol.Length(min=32, max=32)),
         vol.Optional(CONF_NAME): str,
         vol.Optional(CONF_MODEL, default=AUTO_MODEL): MODEL_SELECTOR,
     }
