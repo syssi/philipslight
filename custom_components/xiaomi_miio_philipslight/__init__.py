@@ -8,7 +8,6 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_TOKEN, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
-from homeassistant.helpers.device_registry import DeviceInfo
 from miio import Device, DeviceException
 
 from .const import CONF_MODEL, SUPPORTED_MODELS
@@ -18,12 +17,8 @@ _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = [Platform.LIGHT]
 
-type XiaomiPhilipsConfigEntry = ConfigEntry[DeviceInfo]
 
-
-async def async_setup_entry(
-    hass: HomeAssistant, entry: XiaomiPhilipsConfigEntry
-) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Xiaomi Philips Lights from a config entry."""
     async_setup_services(hass)
 
@@ -49,8 +44,6 @@ async def async_setup_entry(
     return True
 
 
-async def async_unload_entry(
-    hass: HomeAssistant, entry: XiaomiPhilipsConfigEntry
-) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
