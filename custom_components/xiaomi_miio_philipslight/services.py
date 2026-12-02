@@ -7,6 +7,7 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_platform_entity_service
 
@@ -35,16 +36,19 @@ SCHEMA_SET_DELAYED_TURN_OFF = {
 def _async_service_method(
     method_name: str, *fields: str
 ) -> Callable[[Any, ServiceCall], Awaitable[None]]:
-    """Return a handler calling the method on entities implementing it.
+    """Return a handler calling the method on the targeted entities.
 
-    Entities only partially implement these methods, so entities without
-    the method are skipped instead of raising.
+    Entities that do not implement the method raise an explicit error.
     """
 
     async def _service_handler(entity: Any, service_call: ServiceCall) -> None:
         method = getattr(entity, method_name, None)
         if method is None:
-            return
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="service_not_supported",
+                translation_placeholders={"service": service_call.service},
+            )
         if fields:
             await method(*(service_call.data[field] for field in fields))
         else:

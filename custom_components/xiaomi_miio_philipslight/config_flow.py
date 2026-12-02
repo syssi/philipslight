@@ -19,7 +19,6 @@ from miio import Device, DeviceException
 
 from .const import (
     CONF_AUTO_MIDNIGHT_MODE,
-    CONF_MAC,
     CONF_MODEL,
     DOMAIN,
     SUPPORTED_MODELS,
@@ -47,10 +46,6 @@ class CannotConnect(Exception):
     """Error to indicate the device cannot be reached."""
 
 
-class ModelMismatch(Exception):
-    """Error to indicate the selected model differs from the device."""
-
-
 class UnsupportedModel(Exception):
     """Error to indicate the detected model is not supported."""
 
@@ -59,9 +54,7 @@ class UnknownError(Exception):
     """Error to indicate an unexpected failure."""
 
 
-async def _async_validate(
-    hass: HomeAssistant, host: str, token: str, model: str | None
-):
+async def _async_validate(hass: HomeAssistant, host: str, token: str):
     """Connect to the device and return its info."""
     try:
         device = Device(host, token)
@@ -72,23 +65,18 @@ async def _async_validate(
         _LOGGER.exception("Unexpected error while connecting to %s", host)
         raise UnknownError from err
 
-    if model and model != device_info.model:
-        raise ModelMismatch
-
     if device_info.model not in SUPPORTED_MODELS:
         raise UnsupportedModel
 
     return device_info
 
 
-def _entry_data(host: str, token: str, name: str, device_info) -> dict[str, Any]:
+def _entry_data(host: str, token: str, device_info) -> dict[str, Any]:
     """Build the config entry data from a validated device."""
     return {
         CONF_HOST: host,
         CONF_TOKEN: token,
-        CONF_NAME: name,
         CONF_MODEL: device_info.model,
-        CONF_MAC: device_info.mac_address,
     }
 
 
@@ -114,7 +102,7 @@ class XiaomiPhilipsLightConfigFlow(ConfigFlow, domain=DOMAIN):
             token = user_input[CONF_TOKEN]
 
             try:
-                device_info = await _async_validate(self.hass, host, token, None)
+                device_info = await _async_validate(self.hass, host, token)
             except CannotConnect:
                 errors["base"] = "cannot_connect"
             except UnsupportedModel:
@@ -130,7 +118,7 @@ class XiaomiPhilipsLightConfigFlow(ConfigFlow, domain=DOMAIN):
                 name = device_info.model
                 return self.async_create_entry(
                     title=name,
-                    data=_entry_data(host, token, name, device_info),
+                    data=_entry_data(host, token, device_info),
                     options={
                         CONF_AUTO_MIDNIGHT_MODE: user_input.get(
                             CONF_AUTO_MIDNIGHT_MODE, True
@@ -150,7 +138,7 @@ class XiaomiPhilipsLightConfigFlow(ConfigFlow, domain=DOMAIN):
         token = import_data[CONF_TOKEN]
 
         try:
-            device_info = await _async_validate(self.hass, host, token, None)
+            device_info = await _async_validate(self.hass, host, token)
         except CannotConnect:
             return self.async_abort(reason="cannot_connect")
         except UnsupportedModel:
@@ -164,7 +152,7 @@ class XiaomiPhilipsLightConfigFlow(ConfigFlow, domain=DOMAIN):
         name = import_data.get(CONF_NAME) or device_info.model
         return self.async_create_entry(
             title=name,
-            data=_entry_data(host, token, name, device_info),
+            data=_entry_data(host, token, device_info),
             options={
                 CONF_AUTO_MIDNIGHT_MODE: import_data.get(CONF_AUTO_MIDNIGHT_MODE, True)
             },
@@ -182,7 +170,7 @@ class XiaomiPhilipsLightConfigFlow(ConfigFlow, domain=DOMAIN):
             token = user_input[CONF_TOKEN]
 
             try:
-                device_info = await _async_validate(self.hass, host, token, None)
+                device_info = await _async_validate(self.hass, host, token)
             except CannotConnect:
                 errors["base"] = "cannot_connect"
             except UnsupportedModel:

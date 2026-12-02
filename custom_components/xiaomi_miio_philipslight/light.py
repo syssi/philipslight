@@ -35,14 +35,7 @@ from miio import (
     PhilipsMoonlight,
 )
 
-from .const import (
-    CONF_AUTO_MIDNIGHT_MODE,
-    CONF_MAC,
-    CONF_MODEL,
-    DOMAIN,
-    SUPPORTED_MODELS,
-)
-from .services import async_setup_services
+from .const import CONF_AUTO_MIDNIGHT_MODE, CONF_MODEL, DOMAIN, SUPPORTED_MODELS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -174,18 +167,13 @@ def _build_device_info(model, name, unique_id, miio_device_info) -> DeviceInfo:
 
 async def async_setup_entry(hass, entry, async_add_entities):
     """Set up the light platform from a config entry."""
-    async_setup_services(hass)
-
     data = entry.data
     host = data[CONF_HOST]
     token = data[CONF_TOKEN]
     model = data[CONF_MODEL]
-    name = data.get(CONF_NAME) or model
-    unique_id = entry.unique_id or f"{model}-{data.get(CONF_MAC, '')}"
-    auto_midnight_mode = entry.options.get(
-        CONF_AUTO_MIDNIGHT_MODE,
-        data.get(CONF_AUTO_MIDNIGHT_MODE, True),
-    )
+    name = model
+    unique_id = entry.unique_id
+    auto_midnight_mode = entry.options.get(CONF_AUTO_MIDNIGHT_MODE, True)
 
     device_info = _build_device_info(model, name, unique_id, entry.runtime_data)
     devices = _async_create_light_entities(
@@ -203,12 +191,11 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
     """Import a legacy YAML platform configuration into a config entry."""
-    async_setup_services(hass)
     hass.async_create_task(_async_import_yaml(hass, dict(config)))
 
 
 async def _async_import_yaml(hass, config):
-    """Import one YAML lamp and raise the deprecation issue."""
+    """Import one YAML lamp and raise the deprecation issues."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN,
         context={"source": SOURCE_IMPORT},
@@ -218,21 +205,35 @@ async def _async_import_yaml(hass, config):
     if result.get("type") is FlowResultType.ABORT and result.get("reason") != (
         "already_configured"
     ):
+        reason = result.get("reason")
+        translation_key = (
+            "deprecated_yaml_import_issue_cannot_connect"
+            if reason == "cannot_connect"
+            else "deprecated_yaml_import_issue_error"
+        )
         ir.async_create_issue(
             hass,
-            HOMEASSISTANT_DOMAIN,
-            "deprecated_yaml_import_issue_cannot_connect",
+            DOMAIN,
+            translation_key,
             breaks_in_ha_version="2027.6.0",
             is_fixable=False,
             issue_domain=DOMAIN,
             severity=ir.IssueSeverity.WARNING,
-            translation_key="deprecated_yaml_import_issue_cannot_connect",
+            translation_key=translation_key,
             translation_placeholders={
                 "domain": DOMAIN,
                 "integration_title": "Xiaomi Philips Lights",
             },
         )
         return
+
+    # The import succeeded (entry created or already configured): clear any
+    # earlier failure issue, including the legacy one from a previous version.
+    ir.async_delete_issue(hass, DOMAIN, "deprecated_yaml_import_issue_cannot_connect")
+    ir.async_delete_issue(hass, DOMAIN, "deprecated_yaml_import_issue_error")
+    ir.async_delete_issue(
+        hass, HOMEASSISTANT_DOMAIN, "deprecated_yaml_import_issue_cannot_connect"
+    )
 
     ir.async_create_issue(
         hass,

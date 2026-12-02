@@ -60,14 +60,12 @@ The integration is configured from the UI:
 3. Enter:
    - **Host**: IP address of the lamp.
    - **Token**: 32-character API token. See the [Xiaomi cloud token extractor](https://www.home-assistant.io/integrations/xiaomi_miio/#xiaomi-cloud-tokens-extractor).
-   - **Name**: optional, defaults to the detected model.
-   - **Model**: keep **Auto-detect** unless detection fails.
    - **Automatic Midnight mode**: Moonlight only, switches to scene 6 at 1-3% brightness.
-4. Submit. A device and its entities are created.
+4. Submit. A device and its entities are created. The model is detected automatically.
 
 ### YAML (deprecated)
 
-Existing YAML configurations are imported automatically into a config entry on startup and a repair issue is raised. Remove the YAML block after the import to avoid the `unique_id` collision.
+Existing YAML configurations are imported automatically into a config entry on startup and a repair issue is raised. Remove the YAML block after the import; the UI entry takes over the existing entities, there is no `unique_id` collision.
 
 ```yaml
 light:
@@ -83,11 +81,11 @@ Variables: `host` and `token` are required, `name` and `model` are optional, `mo
 ### Options and reconfigure
 
 - **Configure** on the entry opens the options: automatic Midnight mode.
-- **Reconfigure** updates host, token, name or automatic Midnight mode without deleting the entry.
+- **Reconfigure** updates the host or the token without deleting the entry.
 
 ### Migrating from YAML
 
-Remove any `light: - platform: xiaomi_miio_philipslight` block **before** adding the UI entry. Keeping both creates a `unique_id` collision and the config-entry entity is rejected.
+YAML is deprecated: the `light:` blocks are imported automatically at startup. Remove them after the import, there is no manual migration step and no `unique_id` collision.
 
 ## Debugging
 
@@ -101,7 +99,7 @@ logger:
 
 ## Services
 
-All services accept `entity_id`, `device_id`, `area_id` or `label_id` as target. Without a target, all configured lamps are used.
+All services accept `entity_id`, `device_id`, `area_id` or `label_id` as target. Unsupported model/service combinations raise a clear error.
 
 | Service | Description |
 | --- | --- |

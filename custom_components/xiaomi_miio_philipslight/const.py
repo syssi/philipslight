@@ -4,7 +4,6 @@ DOMAIN = "xiaomi_miio_philipslight"
 
 CONF_MODEL = "model"
 CONF_AUTO_MIDNIGHT_MODE = "auto_midnight_mode"
-CONF_MAC = "mac"
 
 SUPPORTED_MODELS = [
     "philips.light.sread1",
