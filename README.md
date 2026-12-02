@@ -1,12 +1,12 @@
 # Xiaomi Philips Lights
 
-![GitHub actions](https://github.com/Locodice67/philipslight/actions/workflows/ci.yaml/badge.svg)
-![GitHub stars](https://img.shields.io/github/stars/Locodice67/philipslight)
-![GitHub forks](https://img.shields.io/github/forks/Locodice67/philipslight)
+![GitHub actions](https://github.com/syssi/philipslight/actions/workflows/ci.yaml/badge.svg)
+![GitHub stars](https://img.shields.io/github/stars/syssi/philipslight)
+![GitHub forks](https://img.shields.io/github/forks/syssi/philipslight)
 
 Control Xiaomi Philips LED lamps, ceiling lamps and EyeCare lamps from Home Assistant.
 
-This fork adds full config-entry support: UI setup, devices, entities, options and reconfigure. The upstream repository is [syssi/philipslight](https://github.com/syssi/philipslight).
+This integration supports full config-entry setup: UI setup, devices, entities, options and reconfigure.
 
 Thanks to [Rytilahti](https://github.com/rytilahti/python-miio) for the original work.
 
@@ -44,7 +44,7 @@ The model can be detected automatically from the device during setup.
 
 1. Open HACS, then **Integrations**.
 2. Open the menu, choose **Custom repositories**.
-3. Add `https://github.com/Locodice67/philipslight` with category **Integration**.
+3. Add `https://github.com/syssi/philipslight` with category **Integration**.
 4. Install **Xiaomi Philips Lights** and restart Home Assistant.
 
 ### Manual
@@ -113,6 +113,6 @@ data:
 
 ## Notes
 
-- Version and changelog: [releases](https://github.com/Locodice67/philipslight/releases).
+- Version and changelog: [releases](https://github.com/syssi/philipslight/releases).
 - Polling interval: 2 minutes (miio devices are slow to answer).
-- The upstream PR for the config-entry work is [syssi/philipslight#83](https://github.com/syssi/philipslight/pull/83).
+- Issues: [syssi/philipslight/issues](https://github.com/syssi/philipslight/issues).
