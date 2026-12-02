@@ -65,6 +65,21 @@ The integration is configured from the UI:
    - **Automatic Midnight mode**: Moonlight only, switches to scene 6 at 1-3% brightness.
 4. Submit. A device and its entities are created.
 
+### YAML (deprecated)
+
+Existing YAML configurations are imported automatically into a config entry on startup and a repair issue is raised. Remove the YAML block after the import to avoid the `unique_id` collision.
+
+```yaml
+light:
+  - platform: xiaomi_miio_philipslight
+    name: Xiaomi Philips Smart LED Ball
+    host: 192.168.130.67
+    token: da548d86f55996413d82eea94279d2ff
+    model: philips.light.bulb
+```
+
+Variables: `host` and `token` are required, `name` and `model` are optional, `model` is auto-detected when omitted.
+
 ### Options and reconfigure
 
 - **Configure** on the entry opens the options: automatic Midnight mode.

@@ -1,14 +1,11 @@
 light_set_scene:
   name: Set scene
-  description: Select a preset scene on the lamp.
+  description: Select a preset scene on the lamp. Model dependent.
+  target:
+    entity:
+      domain: light
+      integration: xiaomi_miio_philipslight
   fields:
-    entity_id:
-      description: Lamp to control. Target all Xiaomi Philips lamps when omitted.
-      example: light.lampe_manu
-      selector:
-        entity:
-          domain: light
-          integration: xiaomi_miio_philipslight
     scene:
       description: Scene number, from 1 to 6.
       required: true
@@ -21,15 +18,12 @@ light_set_scene:
 
 light_set_delayed_turn_off:
   name: Set delayed turn off
-  description: Turn the lamp off after a delay.
+  description: Turn the lamp off after a delay. Not supported by Moonlight lamps.
+  target:
+    entity:
+      domain: light
+      integration: xiaomi_miio_philipslight
   fields:
-    entity_id:
-      description: Lamp to control. Target all Xiaomi Philips lamps when omitted.
-      example: light.lampe_manu
-      selector:
-        entity:
-          domain: light
-          integration: xiaomi_miio_philipslight
     time_period:
       description: Delay before turning the lamp off.
       required: true
@@ -39,72 +33,48 @@ light_set_delayed_turn_off:
 
 light_reminder_on:
   name: Reminder on
-  description: Enable the reminder function on the lamp.
-  fields:
-    entity_id:
-      description: Lamp to control. Target all Xiaomi Philips lamps when omitted.
-      example: light.lampe_manu
-      selector:
-        entity:
-          domain: light
-          integration: xiaomi_miio_philipslight
+  description: Enable the eye fatigue reminder. EyeCare models only.
+  target:
+    entity:
+      domain: light
+      integration: xiaomi_miio_philipslight
 
 light_reminder_off:
   name: Reminder off
-  description: Disable the reminder function on the lamp.
-  fields:
-    entity_id:
-      description: Lamp to control. Target all Xiaomi Philips lamps when omitted.
-      example: light.lampe_manu
-      selector:
-        entity:
-          domain: light
-          integration: xiaomi_miio_philipslight
+  description: Disable the eye fatigue reminder. EyeCare models only.
+  target:
+    entity:
+      domain: light
+      integration: xiaomi_miio_philipslight
 
 light_night_light_mode_on:
   name: Night light mode on
-  description: Enable night light mode on the lamp.
-  fields:
-    entity_id:
-      description: Lamp to control. Target all Xiaomi Philips lamps when omitted.
-      example: light.lampe_manu
-      selector:
-        entity:
-          domain: light
-          integration: xiaomi_miio_philipslight
+  description: Enable night light mode. EyeCare models only.
+  target:
+    entity:
+      domain: light
+      integration: xiaomi_miio_philipslight
 
 light_night_light_mode_off:
   name: Night light mode off
-  description: Disable night light mode on the lamp.
-  fields:
-    entity_id:
-      description: Lamp to control. Target all Xiaomi Philips lamps when omitted.
-      example: light.lampe_manu
-      selector:
-        entity:
-          domain: light
-          integration: xiaomi_miio_philipslight
+  description: Disable night light mode. EyeCare models only.
+  target:
+    entity:
+      domain: light
+      integration: xiaomi_miio_philipslight
 
 light_eyecare_mode_on:
   name: Eyecare mode on
-  description: Enable eyecare mode on the lamp.
-  fields:
-    entity_id:
-      description: Lamp to control. Target all Xiaomi Philips lamps when omitted.
-      example: light.lampe_manu
-      selector:
-        entity:
-          domain: light
-          integration: xiaomi_miio_philipslight
+  description: Enable eyecare mode. EyeCare models only.
+  target:
+    entity:
+      domain: light
+      integration: xiaomi_miio_philipslight
 
 light_eyecare_mode_off:
   name: Eyecare mode off
-  description: Disable eyecare mode on the lamp.
-  fields:
-    entity_id:
-      description: Lamp to control. Target all Xiaomi Philips lamps when omitted.
-      example: light.lampe_manu
-      selector:
-        entity:
-          domain: light
-          integration: xiaomi_miio_philipslight
+  description: Disable eyecare mode. EyeCare models only.
+  target:
+    entity:
+      domain: light
+      integration: xiaomi_miio_philipslight

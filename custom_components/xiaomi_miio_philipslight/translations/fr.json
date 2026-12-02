@@ -4,48 +4,43 @@
     "step": {
       "user": {
         "title": "Lampe Xiaomi Philips",
-        "description": "Saisissez l'adresse IP et le jeton de 32 caractères de la lampe. Laissez le modèle sur Auto-detect pour le lire depuis l'appareil.",
+        "description": "Saisissez l'adresse IP et le jeton de 32 caractères de la lampe. Le modèle est détecté automatiquement.",
         "data": {
           "host": "Hôte",
           "token": "Jeton",
-          "name": "Nom",
-          "model": "Modèle",
           "auto_midnight_mode": "Mode Midnight automatique"
         },
         "data_description": {
           "host": "Adresse IP de la lampe.",
           "token": "Jeton de l'appareil, 32 caractères.",
-          "name": "Nom affiché dans Home Assistant. Par défaut, le modèle détecté.",
-          "model": "Choisissez le modèle de la lampe, ou Auto-detect pour l'interroger sur l'appareil.",
           "auto_midnight_mode": "Passe automatiquement à la scène Midnight quand la luminosité est entre 1 et 3 % (lampes Moonlight uniquement)."
         }
       },
       "reconfigure": {
         "title": "Reconfigurer la lampe Xiaomi Philips",
-        "description": "Modifiez l'adresse IP, le jeton ou le nom de cette lampe. Le jeton doit être saisi à nouveau.",
+        "description": "Modifiez l'adresse IP ou le jeton de cette lampe. Le jeton doit être saisi à nouveau.",
         "data": {
           "host": "Hôte",
-          "token": "Jeton",
-          "name": "Nom",
-          "auto_midnight_mode": "Mode Midnight automatique"
+          "token": "Jeton"
         },
         "data_description": {
           "host": "Adresse IP de la lampe.",
-          "token": "Jeton de l'appareil, 32 caractères.",
-          "name": "Nom affiché dans Home Assistant. Par défaut, le modèle détecté.",
-          "auto_midnight_mode": "Passe automatiquement à la scène Midnight quand la luminosité est entre 1 et 3 % (lampes Moonlight uniquement)."
+          "token": "Jeton de l'appareil, 32 caractères."
         }
       }
     },
     "error": {
       "cannot_connect": "Connexion à l'appareil impossible. Vérifiez l'hôte et le jeton.",
-      "model_mismatch": "Le modèle sélectionné ne correspond pas au modèle rapporté par l'appareil.",
-      "unsupported_model": "Le modèle détecté n'est pas pris en charge."
+      "unsupported_model": "Le modèle détecté n'est pas pris en charge.",
+      "unknown": "Erreur inattendue. Consultez les journaux de Home Assistant."
     },
     "abort": {
       "already_configured": "Cette lampe est déjà configurée.",
       "different_device": "Les informations de connexion pointent vers une autre lampe. Ce n'est pas autorisé.",
-      "reconfigure_successful": "La lampe a été reconfigurée."
+      "reconfigure_successful": "La lampe a été reconfigurée.",
+      "cannot_connect": "Connexion à l'appareil impossible.",
+      "unsupported_model": "Le modèle détecté n'est pas pris en charge.",
+      "unknown": "Erreur inattendue."
     }
   },
   "options": {
@@ -60,6 +55,21 @@
           "auto_midnight_mode": "Passe automatiquement à la scène Midnight quand la luminosité est entre 1 et 3 % (lampes Moonlight uniquement)."
         }
       }
+    }
+  },
+  "exceptions": {
+    "service_not_supported": {
+      "message": "Le service {service} n'est pas pris en charge par cette lampe."
+    }
+  },
+  "issues": {
+    "deprecated_yaml": {
+      "title": "La configuration YAML des lampes Xiaomi Philips est obsolète",
+      "description": "Votre configuration YAML a été importée dans l'interface. Supprimez le bloc `light:` de `configuration.yaml` et redémarrez Home Assistant."
+    },
+    "deprecated_yaml_import_issue_cannot_connect": {
+      "title": "La configuration YAML des lampes Xiaomi Philips n'a pas pu être importée",
+      "description": "La lampe n'a pas pu être jointe pendant l'import. Vérifiez l'hôte et le jeton, puis redémarrez Home Assistant pour réessayer."
     }
   }
 }

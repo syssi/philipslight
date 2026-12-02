@@ -1,32 +1,56 @@
-"""The Xiaomi Philips Light integration."""
+"""The Xiaomi Philips Lights integration."""
 
 from __future__ import annotations
 
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+import logging
 
-from .const import DATA_KEY, DOMAIN, SERVICES
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_HOST, CONF_TOKEN, Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
+from homeassistant.helpers.device_registry import DeviceInfo
+from miio import Device, DeviceException
+
+from .const import CONF_MODEL, SUPPORTED_MODELS
+from .services import async_setup_services
+
+_LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = [Platform.LIGHT]
 
+type XiaomiPhilipsConfigEntry = ConfigEntry[DeviceInfo]
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up Xiaomi Philips Light from a config entry."""
+
+async def async_setup_entry(
+    hass: HomeAssistant, entry: XiaomiPhilipsConfigEntry
+) -> bool:
+    """Set up Xiaomi Philips Lights from a config entry."""
+    async_setup_services(hass)
+
+    host = entry.data[CONF_HOST]
+    token = entry.data[CONF_TOKEN]
+    try:
+        device_info = await hass.async_add_executor_job(Device(host, token).info)
+    except DeviceException as err:
+        raise ConfigEntryNotReady(
+            f"Unable to connect to the Xiaomi Philips lamp at {host}"
+        ) from err
+
+    model = entry.data[CONF_MODEL]
+    if model not in SUPPORTED_MODELS:
+        raise ConfigEntryError(f"Unsupported device model: {model}")
+    if device_info.model != model:
+        raise ConfigEntryError(
+            f"Configured model {model} does not match detected model {device_info.model}"
+        )
+
+    entry.runtime_data = device_info
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(
+    hass: HomeAssistant, entry: XiaomiPhilipsConfigEntry
+) -> bool:
     """Unload a config entry."""
-    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-    if unloaded:
-        hosts = hass.data.get(DATA_KEY)
-        if isinstance(hosts, dict):
-            hosts.pop(entry.entry_id, None)
-            if not hosts:
-                hass.data.pop(DATA_KEY, None)
-                for service in SERVICES:
-                    if hass.services.has_service(DOMAIN, service):
-                        hass.services.async_remove(DOMAIN, service)
-    return unloaded
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

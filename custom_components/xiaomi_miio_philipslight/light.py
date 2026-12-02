@@ -17,22 +17,13 @@ from homeassistant.components.light import (
     ColorMode,
     LightEntity,
 )
-from homeassistant.const import (
-    ATTR_AREA_ID,
-    ATTR_DEVICE_ID,
-    ATTR_ENTITY_ID,
-    ATTR_LABEL_ID,
-    CONF_HOST,
-    CONF_NAME,
-    CONF_TOKEN,
-)
-from homeassistant.exceptions import (
-    ConfigEntryError,
-    HomeAssistantError,
-    PlatformNotReady,
-)
-from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.service import async_extract_entities
+from homeassistant.config_entries import SOURCE_IMPORT
+from homeassistant.const import CONF_HOST, CONF_NAME, CONF_TOKEN
+from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.util import color, dt
 from miio import (
     Ceil,
@@ -46,20 +37,16 @@ from miio import (
 
 from .const import (
     CONF_AUTO_MIDNIGHT_MODE,
-    CONF_FIRMWARE,
     CONF_MAC,
     CONF_MODEL,
-    DATA_KEY,
     DOMAIN,
     SUPPORTED_MODELS,
 )
+from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_NAME = "Xiaomi Philips Light"
-
-# Match the previous YAML scan_interval (2 min); miio devices are slow to answer.
-SCAN_INTERVAL = timedelta(minutes=2)
 
 PLATFORM_SCHEMA = PLATFORM_SCHEMA.extend(
     {
@@ -97,51 +84,6 @@ ATTR_TOTAL_ASSISTANT_SLEEP_TIME = "total_assistant_sleep_time"
 ATTR_BRAND_SLEEP = "brand_sleep"
 ATTR_BRAND = "brand"
 
-SERVICE_SET_SCENE = "light_set_scene"
-SERVICE_SET_DELAYED_TURN_OFF = "light_set_delayed_turn_off"
-SERVICE_REMINDER_ON = "light_reminder_on"
-SERVICE_REMINDER_OFF = "light_reminder_off"
-SERVICE_NIGHT_LIGHT_MODE_ON = "light_night_light_mode_on"
-SERVICE_NIGHT_LIGHT_MODE_OFF = "light_night_light_mode_off"
-SERVICE_EYECARE_MODE_ON = "light_eyecare_mode_on"
-SERVICE_EYECARE_MODE_OFF = "light_eyecare_mode_off"
-
-TARGET_KEYS = {ATTR_ENTITY_ID, ATTR_DEVICE_ID, ATTR_AREA_ID, ATTR_LABEL_ID}
-
-XIAOMI_MIIO_SERVICE_SCHEMA = vol.Schema(
-    {
-        vol.Optional(ATTR_ENTITY_ID): cv.entity_ids,
-        vol.Optional(ATTR_DEVICE_ID): vol.All(cv.ensure_list, [cv.string]),
-        vol.Optional(ATTR_AREA_ID): vol.All(cv.ensure_list, [cv.string]),
-        vol.Optional(ATTR_LABEL_ID): vol.All(cv.ensure_list, [cv.string]),
-    }
-)
-
-SERVICE_SCHEMA_SET_SCENE = XIAOMI_MIIO_SERVICE_SCHEMA.extend(
-    {vol.Required(ATTR_SCENE): vol.All(vol.Coerce(int), vol.Clamp(min=1, max=6))}
-)
-
-SERVICE_SCHEMA_SET_DELAYED_TURN_OFF = XIAOMI_MIIO_SERVICE_SCHEMA.extend(
-    {vol.Required(ATTR_TIME_PERIOD): vol.All(cv.time_period, cv.positive_timedelta)}
-)
-
-SERVICE_TO_METHOD = {
-    SERVICE_SET_DELAYED_TURN_OFF: {
-        "method": "async_set_delayed_turn_off",
-        "schema": SERVICE_SCHEMA_SET_DELAYED_TURN_OFF,
-    },
-    SERVICE_SET_SCENE: {
-        "method": "async_set_scene",
-        "schema": SERVICE_SCHEMA_SET_SCENE,
-    },
-    SERVICE_REMINDER_ON: {"method": "async_reminder_on"},
-    SERVICE_REMINDER_OFF: {"method": "async_reminder_off"},
-    SERVICE_NIGHT_LIGHT_MODE_ON: {"method": "async_night_light_mode_on"},
-    SERVICE_NIGHT_LIGHT_MODE_OFF: {"method": "async_night_light_mode_off"},
-    SERVICE_EYECARE_MODE_ON: {"method": "async_eyecare_mode_on"},
-    SERVICE_EYECARE_MODE_OFF: {"method": "async_eyecare_mode_off"},
-}
-
 # Which miio wrapper class talks to the device over the network.
 MODEL_TO_DEVICE_CLASS = {
     "philips.light.sread1": PhilipsEyecare,
@@ -169,48 +111,70 @@ GENERIC_MODELS = {"philips.light.mono1", "philips.light.hbulb"}
 
 
 def _async_create_light_entities(
-    hass, key, host, token, name, model, unique_id, auto_midnight_mode
+    hass, host, token, name, model, unique_id, auto_midnight_mode, device_info=None
 ):
-    """Build the light entities for a model and register them in hass.data."""
+    """Build the light entities for a model."""
     light = MODEL_TO_DEVICE_CLASS[model](host, token)
     devices = []
 
     if model in EYECARE_MODELS:
-        primary_device = XiaomiPhilipsEyecareLamp(name, light, model, unique_id)
-        devices.append(primary_device)
-        hass.data[DATA_KEY][key] = primary_device
-
-        secondary_device = XiaomiPhilipsEyecareLampAmbientLight(
-            name, light, model, unique_id
+        devices.append(
+            XiaomiPhilipsEyecareLamp(
+                name, light, model, unique_id, device_info=device_info
+            )
         )
-        devices.append(secondary_device)
-        # The ambient light doesn't expose additional services.
-        # A hass.data[DATA_KEY] entry isn't needed.
+        devices.append(
+            XiaomiPhilipsEyecareLampAmbientLight(
+                name, light, model, unique_id, device_info=device_info
+            )
+        )
     elif model in CEILING_MODELS:
-        device = XiaomiPhilipsCeilingLamp(name, light, model, unique_id)
-        devices.append(device)
-        hass.data[DATA_KEY][key] = device
-    elif model == "philips.light.moonlight":
-        device = XiaomiPhilipsMoonlightLamp(
-            name, light, model, unique_id, auto_midnight_mode
+        devices.append(
+            XiaomiPhilipsCeilingLamp(
+                name, light, model, unique_id, device_info=device_info
+            )
         )
-        devices.append(device)
-        hass.data[DATA_KEY][key] = device
+    elif model == "philips.light.moonlight":
+        devices.append(
+            XiaomiPhilipsMoonlightLamp(
+                name,
+                light,
+                model,
+                unique_id,
+                auto_midnight_mode,
+                device_info=device_info,
+            )
+        )
     elif model in BULB_MODELS:
-        device = XiaomiPhilipsBulb(name, light, model, unique_id)
-        devices.append(device)
-        hass.data[DATA_KEY][key] = device
+        devices.append(
+            XiaomiPhilipsBulb(name, light, model, unique_id, device_info=device_info)
+        )
     elif model in GENERIC_MODELS:
-        device = XiaomiPhilipsGenericLight(name, light, model, unique_id)
-        devices.append(device)
-        hass.data[DATA_KEY][key] = device
+        devices.append(
+            XiaomiPhilipsGenericLight(
+                name, light, model, unique_id, device_info=device_info
+            )
+        )
 
     return devices
 
 
+def _build_device_info(model, name, unique_id, miio_device_info) -> DeviceInfo:
+    """Build the device registry information for a lamp."""
+    mac_address = getattr(miio_device_info, "mac_address", None)
+    return DeviceInfo(
+        identifiers={(DOMAIN, unique_id)},
+        connections={(CONNECTION_NETWORK_MAC, mac_address)} if mac_address else set(),
+        manufacturer="Xiaomi",
+        model=model,
+        name=name,
+        sw_version=getattr(miio_device_info, "firmware_version", None),
+    )
+
+
 async def async_setup_entry(hass, entry, async_add_entities):
     """Set up the light platform from a config entry."""
-    hass.data.setdefault(DATA_KEY, {})
+    async_setup_services(hass)
 
     data = entry.data
     host = data[CONF_HOST]
@@ -223,120 +187,67 @@ async def async_setup_entry(hass, entry, async_add_entities):
         data.get(CONF_AUTO_MIDNIGHT_MODE, True),
     )
 
-    if model not in MODEL_TO_DEVICE_CLASS:
-        raise ConfigEntryError(f"Unsupported device model: {model}")
-
+    device_info = _build_device_info(model, name, unique_id, entry.runtime_data)
     devices = _async_create_light_entities(
-        hass, entry.entry_id, host, token, name, model, unique_id, auto_midnight_mode
+        hass,
+        host,
+        token,
+        name,
+        model,
+        unique_id,
+        auto_midnight_mode,
+        device_info=device_info,
     )
-
-    device_info = DeviceInfo(
-        identifiers={(DOMAIN, unique_id)},
-        manufacturer="Xiaomi",
-        model=model,
-        name=name,
-        sw_version=data.get(CONF_FIRMWARE) or None,
-    )
-    for device in devices:
-        device._attr_device_info = device_info
-
     async_add_entities(devices, update_before_add=True)
-
-    _async_register_services(hass)
 
 
 async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
-    """Set up the light from config."""
-    hass.data.setdefault(DATA_KEY, {})
+    """Import a legacy YAML platform configuration into a config entry."""
+    async_setup_services(hass)
+    hass.async_create_task(_async_import_yaml(hass, dict(config)))
 
-    host = config[CONF_HOST]
-    token = config[CONF_TOKEN]
-    name = config[CONF_NAME]
-    model = config.get(CONF_MODEL)
-    auto_midnight_mode = config.get(CONF_AUTO_MIDNIGHT_MODE)
 
-    _LOGGER.info("Initializing with host %s", host)
-
-    # Always fetch device info: needed for unique_id (even when the model is
-    # set explicitly in the config), and for model auto-detection otherwise.
-    try:
-        miio_device = Device(host, token)
-        device_info = await hass.async_add_executor_job(miio_device.info)
-    except DeviceException as ex:
-        raise PlatformNotReady from ex
-
-    if model is None:
-        model = device_info.model
-        _LOGGER.info(
-            "%s %s %s detected",
-            model,
-            device_info.firmware_version,
-            device_info.hardware_version,
-        )
-
-    unique_id = f"{model}-{device_info.mac_address}"
-
-    if model not in MODEL_TO_DEVICE_CLASS:
-        _LOGGER.error(
-            "Unsupported device found! Please create an issue at "
-            "https://github.com/syssi/philipslight/issues "
-            "and provide the following data: %s",
-            model,
-        )
-        return False
-
-    devices = _async_create_light_entities(
-        hass, host, host, token, name, model, unique_id, auto_midnight_mode
+async def _async_import_yaml(hass, config):
+    """Import one YAML lamp and raise the deprecation issue."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_IMPORT},
+        data=config,
     )
 
-    async_add_entities(devices, update_before_add=True)
-
-    _async_register_services(hass)
-
-
-def _async_register_services(hass):
-    """Register domain services (idempotent across multiple platform entries)."""
-    if hass.services.has_service(DOMAIN, SERVICE_SET_SCENE):
+    if result.get("type") is FlowResultType.ABORT and result.get("reason") != (
+        "already_configured"
+    ):
+        ir.async_create_issue(
+            hass,
+            HOMEASSISTANT_DOMAIN,
+            "deprecated_yaml_import_issue_cannot_connect",
+            breaks_in_ha_version="2027.6.0",
+            is_fixable=False,
+            issue_domain=DOMAIN,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="deprecated_yaml_import_issue_cannot_connect",
+            translation_placeholders={
+                "domain": DOMAIN,
+                "integration_title": "Xiaomi Philips Lights",
+            },
+        )
         return
 
-    async def async_service_handler(service):
-        """Map services to methods on Xiaomi Philips Lights."""
-        method = SERVICE_TO_METHOD[service.service]
-        params = {
-            key: value for key, value in service.data.items() if key not in TARGET_KEYS
-        }
-        devices = list(hass.data.get(DATA_KEY, {}).values())
-
-        if TARGET_KEYS.isdisjoint(service.data):
-            target_devices = devices
-        else:
-            target_devices = await async_extract_entities(devices, service)
-
-        update_tasks = []
-        handled = False
-        for target_device in target_devices:
-            method_name = method["method"]
-            if not hasattr(target_device, method_name):
-                continue
-            handled = True
-            await getattr(target_device, method_name)(**params)
-            update_tasks.append(target_device.async_update_ha_state(True))
-
-        if not handled:
-            raise HomeAssistantError(
-                f"Service {service.service} is not supported by the targeted lamp(s)"
-            )
-
-        if update_tasks:
-            await asyncio.gather(*update_tasks)
-
-    for xiaomi_miio_service in SERVICE_TO_METHOD:
-        schema = SERVICE_TO_METHOD[xiaomi_miio_service].get(
-            "schema", XIAOMI_MIIO_SERVICE_SCHEMA
-        )
-        hass.services.async_register(
-            DOMAIN, xiaomi_miio_service, async_service_handler, schema=schema
-        )
+    ir.async_create_issue(
+        hass,
+        HOMEASSISTANT_DOMAIN,
+        f"deprecated_yaml_{DOMAIN}",
+        breaks_in_ha_version="2027.6.0",
+        is_fixable=False,
+        issue_domain=DOMAIN,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="deprecated_yaml",
+        translation_placeholders={
+            "domain": DOMAIN,
+            "integration_title": "Xiaomi Philips Lights",
+        },
+    )
 
 
 class XiaomiPhilipsAbstractLight(LightEntity):
@@ -345,12 +256,16 @@ class XiaomiPhilipsAbstractLight(LightEntity):
     _attr_color_mode = ColorMode.BRIGHTNESS
     _attr_supported_color_modes = {ColorMode.BRIGHTNESS}
 
-    def __init__(self, name, light, model, unique_id):
+    def __init__(self, name, light, model, unique_id, device_info=None):
         """Initialize the light device."""
         self._name = name
         self._light = light
         self._model = model
         self._unique_id = unique_id
+        self._attr_device_info = device_info
+        self._attr_has_entity_name = device_info is not None
+        if device_info is not None:
+            self._name = None
 
         self._brightness = None
 
@@ -453,9 +368,9 @@ class XiaomiPhilipsAbstractLight(LightEntity):
 class XiaomiPhilipsGenericLight(XiaomiPhilipsAbstractLight):
     """Representation of a Generic Xiaomi Philips Light."""
 
-    def __init__(self, name, light, model, unique_id):
+    def __init__(self, name, light, model, unique_id, device_info=None):
         """Initialize the light device."""
-        super().__init__(name, light, model, unique_id)
+        super().__init__(name, light, model, unique_id, device_info=device_info)
 
         self._state_attrs.update({ATTR_SCENE: None, ATTR_DELAYED_TURN_OFF: None})
 
@@ -527,9 +442,9 @@ class XiaomiPhilipsBulb(XiaomiPhilipsGenericLight):
     _attr_color_mode = ColorMode.COLOR_TEMP
     _attr_supported_color_modes = {ColorMode.COLOR_TEMP}
 
-    def __init__(self, name, light, model, unique_id):
+    def __init__(self, name, light, model, unique_id, device_info=None):
         """Initialize the light device."""
-        super().__init__(name, light, model, unique_id)
+        super().__init__(name, light, model, unique_id, device_info=device_info)
 
         self._color_temp = None
         self._pending_color_temp = None
@@ -745,9 +660,9 @@ class XiaomiPhilipsBulb(XiaomiPhilipsGenericLight):
 class XiaomiPhilipsCeilingLamp(XiaomiPhilipsBulb):
     """Representation of a Xiaomi Philips Ceiling Lamp."""
 
-    def __init__(self, name, light, model, unique_id):
+    def __init__(self, name, light, model, unique_id, device_info=None):
         """Initialize the light device."""
-        super().__init__(name, light, model, unique_id)
+        super().__init__(name, light, model, unique_id, device_info=device_info)
 
         self._state_attrs.update(
             {ATTR_NIGHT_LIGHT_MODE: None, ATTR_AUTOMATIC_COLOR_TEMPERATURE: None}
@@ -789,9 +704,9 @@ class XiaomiPhilipsCeilingLamp(XiaomiPhilipsBulb):
 class XiaomiPhilipsEyecareLamp(XiaomiPhilipsGenericLight):
     """Representation of a Xiaomi Philips Eyecare Lamp 2."""
 
-    def __init__(self, name, light, model, unique_id):
+    def __init__(self, name, light, model, unique_id, device_info=None):
         """Initialize the light device."""
-        super().__init__(name, light, model, unique_id)
+        super().__init__(name, light, model, unique_id, device_info=device_info)
 
         self._state_attrs.update(
             {ATTR_REMINDER: None, ATTR_NIGHT_LIGHT_MODE: None, ATTR_EYECARE_MODE: None}
@@ -902,12 +817,14 @@ class XiaomiPhilipsEyecareLamp(XiaomiPhilipsGenericLight):
 class XiaomiPhilipsEyecareLampAmbientLight(XiaomiPhilipsAbstractLight):
     """Representation of a Xiaomi Philips Eyecare Lamp Ambient Light."""
 
-    def __init__(self, name, light, model, unique_id):
+    def __init__(self, name, light, model, unique_id, device_info=None):
         """Initialize the light device."""
         name = f"{name} Ambient Light"
         if unique_id is not None:
             unique_id = f"{unique_id}-ambient"
-        super().__init__(name, light, model, unique_id)
+        super().__init__(name, light, model, unique_id, device_info=device_info)
+        if device_info is not None:
+            self._name = "Ambient light"
 
     async def async_turn_on(self, **kwargs):
         """Turn the light on."""
@@ -962,9 +879,11 @@ class XiaomiPhilipsMoonlightLamp(XiaomiPhilipsBulb):
 
     _attr_supported_color_modes = {ColorMode.COLOR_TEMP, ColorMode.HS}
 
-    def __init__(self, name, light, model, unique_id, auto_midnight_mode):
+    def __init__(
+        self, name, light, model, unique_id, auto_midnight_mode, device_info=None
+    ):
         """Initialize the light device."""
-        super().__init__(name, light, model, unique_id)
+        super().__init__(name, light, model, unique_id, device_info=device_info)
 
         self._music_mode = False
         self._hs_color = None
@@ -1184,4 +1103,8 @@ class XiaomiPhilipsMoonlightLamp(XiaomiPhilipsBulb):
 
     async def async_set_delayed_turn_off(self, time_period: timedelta):
         """Set delayed turn off. Unsupported on Moonlight lamps."""
-        raise HomeAssistantError("Delayed turn off is not supported by this model")
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="service_not_supported",
+            translation_placeholders={"service": "light_set_delayed_turn_off"},
+        )

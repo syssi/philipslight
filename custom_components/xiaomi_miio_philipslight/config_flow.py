@@ -15,16 +15,10 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_TOKEN
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.selector import (
-    SelectOptionDict,
-    SelectSelector,
-    SelectSelectorConfig,
-)
 from miio import Device, DeviceException
 
 from .const import (
     CONF_AUTO_MIDNIGHT_MODE,
-    CONF_FIRMWARE,
     CONF_MAC,
     CONF_MODEL,
     DOMAIN,
@@ -33,24 +27,18 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-AUTO_MODEL = ""
-
-MODEL_SELECTOR = SelectSelector(
-    SelectSelectorConfig(
-        options=[
-            SelectOptionDict(value=AUTO_MODEL, label="Auto-detect"),
-            *[SelectOptionDict(value=model, label=model) for model in SUPPORTED_MODELS],
-        ]
-    )
-)
-
 STEP_USER_DATA_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_HOST): str,
         vol.Required(CONF_TOKEN): vol.All(str, vol.Length(min=32, max=32)),
-        vol.Optional(CONF_NAME): str,
-        vol.Optional(CONF_MODEL, default=AUTO_MODEL): MODEL_SELECTOR,
         vol.Optional(CONF_AUTO_MIDNIGHT_MODE, default=True): bool,
+    }
+)
+
+STEP_RECONFIGURE_DATA_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_HOST): str,
+        vol.Required(CONF_TOKEN): vol.All(str, vol.Length(min=32, max=32)),
     }
 )
 
@@ -67,6 +55,10 @@ class UnsupportedModel(Exception):
     """Error to indicate the detected model is not supported."""
 
 
+class UnknownError(Exception):
+    """Error to indicate an unexpected failure."""
+
+
 async def _async_validate(
     hass: HomeAssistant, host: str, token: str, model: str | None
 ):
@@ -77,8 +69,8 @@ async def _async_validate(
     except DeviceException as err:
         raise CannotConnect from err
     except Exception as err:  # noqa: BLE001
-        _LOGGER.debug("Unexpected error connecting to %s: %s", host, err)
-        raise CannotConnect from err
+        _LOGGER.exception("Unexpected error while connecting to %s", host)
+        raise UnknownError from err
 
     if model and model != device_info.model:
         raise ModelMismatch
@@ -97,7 +89,6 @@ def _entry_data(host: str, token: str, name: str, device_info) -> dict[str, Any]
         CONF_NAME: name,
         CONF_MODEL: device_info.model,
         CONF_MAC: device_info.mac_address,
-        CONF_FIRMWARE: device_info.firmware_version,
     }
 
 
@@ -121,29 +112,25 @@ class XiaomiPhilipsLightConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             host = user_input[CONF_HOST]
             token = user_input[CONF_TOKEN]
-            requested_model = user_input.get(CONF_MODEL) or None
 
             try:
-                device_info = await _async_validate(
-                    self.hass, host, token, requested_model
-                )
+                device_info = await _async_validate(self.hass, host, token, None)
             except CannotConnect:
                 errors["base"] = "cannot_connect"
-            except ModelMismatch:
-                errors["base"] = "model_mismatch"
             except UnsupportedModel:
                 errors["base"] = "unsupported_model"
+            except UnknownError:
+                errors["base"] = "unknown"
             else:
                 await self.async_set_unique_id(
                     f"{device_info.model}-{device_info.mac_address}"
                 )
                 self._abort_if_unique_id_configured()
 
-                name = user_input.get(CONF_NAME) or device_info.model
-                data = _entry_data(host, token, name, device_info)
+                name = device_info.model
                 return self.async_create_entry(
                     title=name,
-                    data=data,
+                    data=_entry_data(host, token, name, device_info),
                     options={
                         CONF_AUTO_MIDNIGHT_MODE: user_input.get(
                             CONF_AUTO_MIDNIGHT_MODE, True
@@ -157,10 +144,36 @@ class XiaomiPhilipsLightConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def async_step_import(self, import_data: dict[str, Any]) -> ConfigFlowResult:
+        """Import a legacy YAML configuration."""
+        host = import_data[CONF_HOST]
+        token = import_data[CONF_TOKEN]
+
+        try:
+            device_info = await _async_validate(self.hass, host, token, None)
+        except CannotConnect:
+            return self.async_abort(reason="cannot_connect")
+        except UnsupportedModel:
+            return self.async_abort(reason="unsupported_model")
+        except UnknownError:
+            return self.async_abort(reason="unknown")
+
+        await self.async_set_unique_id(f"{device_info.model}-{device_info.mac_address}")
+        self._abort_if_unique_id_configured()
+
+        name = import_data.get(CONF_NAME) or device_info.model
+        return self.async_create_entry(
+            title=name,
+            data=_entry_data(host, token, name, device_info),
+            options={
+                CONF_AUTO_MIDNIGHT_MODE: import_data.get(CONF_AUTO_MIDNIGHT_MODE, True)
+            },
+        )
+
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Handle reconfiguration of host, token or name."""
+        """Handle reconfiguration of the connection data."""
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
 
@@ -174,43 +187,24 @@ class XiaomiPhilipsLightConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "cannot_connect"
             except UnsupportedModel:
                 errors["base"] = "unsupported_model"
+            except UnknownError:
+                errors["base"] = "unknown"
             else:
-                if entry.unique_id and entry.unique_id != (
+                await self.async_set_unique_id(
                     f"{device_info.model}-{device_info.mac_address}"
-                ):
-                    return self.async_abort(reason="different_device")
-
-                name = user_input.get(CONF_NAME) or device_info.model
+                )
+                self._abort_if_unique_id_mismatch(reason="different_device")
                 return self.async_update_reload_and_abort(
                     entry,
-                    title=name,
-                    data_updates=_entry_data(host, token, name, device_info),
-                    options={
-                        **entry.options,
-                        CONF_AUTO_MIDNIGHT_MODE: user_input.get(
-                            CONF_AUTO_MIDNIGHT_MODE, True
-                        ),
+                    data_updates={
+                        CONF_HOST: host,
+                        CONF_TOKEN: token,
                     },
                 )
 
-        auto_midnight_mode = entry.options.get(
-            CONF_AUTO_MIDNIGHT_MODE,
-            entry.data.get(CONF_AUTO_MIDNIGHT_MODE, True),
-        )
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_HOST, default=entry.data.get(CONF_HOST)): str,
-                    vol.Required(CONF_TOKEN): vol.All(str, vol.Length(min=32, max=32)),
-                    vol.Optional(
-                        CONF_NAME, default=entry.data.get(CONF_NAME) or ""
-                    ): str,
-                    vol.Optional(
-                        CONF_AUTO_MIDNIGHT_MODE, default=auto_midnight_mode
-                    ): bool,
-                }
-            ),
+            data_schema=STEP_RECONFIGURE_DATA_SCHEMA,
             errors=errors,
         )
 
