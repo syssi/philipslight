@@ -13,7 +13,7 @@ from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers.device_registry import DeviceInfo
 from miio import Device, DeviceException
 
-from .const import CONF_MODEL, DOMAIN, SUPPORTED_MODELS
+from .const import CONF_MODEL, DATA_KEY, DOMAIN, SUPPORTED_MODELS
 from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
@@ -61,4 +61,11 @@ async def async_unload_entry(
     hass: HomeAssistant, entry: XiaomiPhilipsConfigEntry
 ) -> bool:
     """Unload a config entry."""
+    entities = hass.data.get(DATA_KEY)
+    if entities is not None:
+        hass.data[DATA_KEY] = [
+            e for e in entities if e.platform.config_entry is not entry
+        ]
+        if not hass.data[DATA_KEY]:
+            hass.data.pop(DATA_KEY, None)
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

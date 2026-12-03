@@ -2,6 +2,8 @@
 
 DOMAIN = "xiaomi_miio_philipslight"
 
+DATA_KEY = f"light.{DOMAIN}"
+
 CONF_MODEL = "model"
 CONF_AUTO_MIDNIGHT_MODE = "auto_midnight_mode"
 

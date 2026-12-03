@@ -21,7 +21,7 @@ from homeassistant.config_entries import SOURCE_IMPORT
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_TOKEN
 from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import PlatformNotReady, ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.util import color, dt
@@ -35,7 +35,13 @@ from miio import (
     PhilipsMoonlight,
 )
 
-from .const import CONF_AUTO_MIDNIGHT_MODE, CONF_MODEL, DOMAIN, SUPPORTED_MODELS
+from .const import (
+    CONF_AUTO_MIDNIGHT_MODE,
+    CONF_MODEL,
+    DATA_KEY,
+    DOMAIN,
+    SUPPORTED_MODELS,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -149,6 +155,7 @@ def _async_create_light_entities(
             )
         )
 
+    hass.data.setdefault(DATA_KEY, []).extend(devices)
     return devices
 
 
@@ -171,7 +178,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     host = data[CONF_HOST]
     token = data[CONF_TOKEN]
     model = data[CONF_MODEL]
-    name = model
+    name = entry.title or model
     unique_id = entry.unique_id
     auto_midnight_mode = entry.options.get(CONF_AUTO_MIDNIGHT_MODE, True)
 
@@ -191,7 +198,12 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
     """Import a legacy YAML platform configuration into a config entry."""
-    hass.async_create_task(_async_import_yaml(hass, dict(config)))
+    result = await _async_import_yaml(hass, dict(config))
+    if (
+        result.get("type") is FlowResultType.ABORT
+        and result.get("reason") == "cannot_connect"
+    ):
+        raise PlatformNotReady
 
 
 async def _async_import_yaml(hass, config):
@@ -202,19 +214,22 @@ async def _async_import_yaml(hass, config):
         data=config,
     )
 
+    host = config[CONF_HOST]
+
     if result.get("type") is FlowResultType.ABORT and result.get("reason") != (
         "already_configured"
     ):
         reason = result.get("reason")
-        translation_key = (
-            "deprecated_yaml_import_issue_cannot_connect"
-            if reason == "cannot_connect"
-            else "deprecated_yaml_import_issue_error"
-        )
+        if reason == "cannot_connect":
+            issue_id = f"deprecated_yaml_import_issue_cannot_connect_{host}"
+            translation_key = "deprecated_yaml_import_issue_cannot_connect"
+        else:
+            issue_id = f"deprecated_yaml_import_issue_error_{host}"
+            translation_key = "deprecated_yaml_import_issue_error"
         ir.async_create_issue(
             hass,
             DOMAIN,
-            translation_key,
+            issue_id,
             breaks_in_ha_version="2027.6.0",
             is_fixable=False,
             issue_domain=DOMAIN,
@@ -223,14 +238,19 @@ async def _async_import_yaml(hass, config):
             translation_placeholders={
                 "domain": DOMAIN,
                 "integration_title": "Xiaomi Philips Lights",
+                "host": host,
             },
         )
-        return
+        return result
 
     # The import succeeded (entry created or already configured): clear any
-    # earlier failure issue, including the legacy one from a previous version.
+    # earlier failure issue for this lamp, including the legacy one.
     ir.async_delete_issue(hass, DOMAIN, "deprecated_yaml_import_issue_cannot_connect")
     ir.async_delete_issue(hass, DOMAIN, "deprecated_yaml_import_issue_error")
+    ir.async_delete_issue(
+        hass, DOMAIN, f"deprecated_yaml_import_issue_cannot_connect_{host}"
+    )
+    ir.async_delete_issue(hass, DOMAIN, f"deprecated_yaml_import_issue_error_{host}")
     ir.async_delete_issue(
         hass, HOMEASSISTANT_DOMAIN, "deprecated_yaml_import_issue_cannot_connect"
     )
@@ -249,6 +269,7 @@ async def _async_import_yaml(hass, config):
             "integration_title": "Xiaomi Philips Lights",
         },
     )
+    return result
 
 
 class XiaomiPhilipsAbstractLight(LightEntity):
