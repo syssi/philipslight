@@ -21,7 +21,7 @@ from homeassistant.config_entries import SOURCE_IMPORT
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_TOKEN
 from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import PlatformNotReady, ServiceValidationError
+from homeassistant.exceptions import PlatformNotReady
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.util import color, dt
@@ -901,6 +901,10 @@ class XiaomiPhilipsMoonlightLamp(XiaomiPhilipsBulb):
 
     _attr_supported_color_modes = {ColorMode.COLOR_TEMP, ColorMode.HS}
 
+    # python-miio's PhilipsMoonlight has no delay_off. None makes the service
+    # handler skip this lamp instead of calling the inherited method.
+    async_set_delayed_turn_off = None
+
     def __init__(
         self, name, light, model, unique_id, auto_midnight_mode, device_info=None
     ):
@@ -1121,12 +1125,4 @@ class XiaomiPhilipsMoonlightLamp(XiaomiPhilipsBulb):
                 ATTR_BRAND_SLEEP: state.brand_sleep,
                 ATTR_BRAND: state.brand,
             }
-        )
-
-    async def async_set_delayed_turn_off(self, time_period: timedelta):
-        """Set delayed turn off. Unsupported on Moonlight lamps."""
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="service_not_supported",
-            translation_placeholders={"service": "light_set_delayed_turn_off"},
         )
