@@ -58,6 +58,9 @@
     }
   },
   "exceptions": {
+    "no_available_lamp": {
+      "message": "Aucune des lampes ciblées n'est disponible pour le service {service}."
+    },
     "service_not_supported": {
       "message": "Le service {service} n'est pas pris en charge par cette lampe."
     }

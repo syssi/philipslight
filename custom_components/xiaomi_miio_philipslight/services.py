@@ -48,6 +48,13 @@ def _async_service_handler(
     async def handler(service_call: ServiceCall) -> None:
         entities = hass.data.get(DATA_KEY, [])
         target = await async_extract_entities(entities, service_call)
+        if not target:
+            # async_extract_entities drops unavailable lamps.
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="no_available_lamp",
+                translation_placeholders={"service": service_call.service},
+            )
         params = {k: v for k, v in service_call.data.items() if k not in TARGET_KEYS}
         handled = []
         for entity in target:
