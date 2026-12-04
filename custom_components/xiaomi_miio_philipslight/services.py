@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import voluptuous as vol
 from homeassistant.const import (
     ATTR_AREA_ID,
@@ -47,12 +49,12 @@ def _async_service_handler(
         entities = hass.data.get(DATA_KEY, [])
         target = await async_extract_entities(entities, service_call)
         params = {k: v for k, v in service_call.data.items() if k not in TARGET_KEYS}
-        handled = False
+        handled = []
         for entity in target:
             method = getattr(entity, method_name, None)
             if method is None:
                 continue
-            handled = True
+            handled.append(entity)
             if fields:
                 await method(*(params[f] for f in fields))
             else:
@@ -63,6 +65,9 @@ def _async_service_handler(
                 translation_key="service_not_supported",
                 translation_placeholders={"service": service_call.service},
             )
+
+        # Refresh the targeted lamps so the new state shows up immediately.
+        await asyncio.gather(*(e.async_update_ha_state(True) for e in handled))
 
     return handler
 
