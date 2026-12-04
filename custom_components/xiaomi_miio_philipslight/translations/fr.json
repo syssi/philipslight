@@ -72,7 +72,7 @@
     },
     "deprecated_yaml_import_issue_cannot_connect": {
       "title": "La configuration YAML des lampes Xiaomi Philips n'a pas pu être importée",
-      "description": "La lampe à {host} n'a pas pu être jointe pendant l'import. Vérifiez l'hôte et le jeton, puis redémarrez Home Assistant pour réessayer."
+      "description": "La lampe à {host} n'a pas pu être jointe pendant l'import. Vérifiez l'hôte et le jeton. L'import est relancé automatiquement jusqu'à ce que la lampe soit joignable."
     },
     "deprecated_yaml_import_issue_error": {
       "title": "La configuration YAML des lampes Xiaomi Philips n'a pas pu être importée",

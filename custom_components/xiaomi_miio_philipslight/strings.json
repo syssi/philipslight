@@ -72,7 +72,7 @@
     },
     "deprecated_yaml_import_issue_cannot_connect": {
       "title": "The Xiaomi Philips Lights YAML configuration could not be imported",
-      "description": "The lamp at {host} could not be reached during the YAML import. Check the host and the token, then restart Home Assistant to retry the import."
+      "description": "The lamp at {host} could not be reached during the YAML import. Check the host and the token. The import is retried automatically until the lamp is reachable."
     },
     "deprecated_yaml_import_issue_error": {
       "title": "The Xiaomi Philips Lights YAML configuration could not be imported",
