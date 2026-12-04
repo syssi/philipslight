@@ -137,6 +137,9 @@ class XiaomiPhilipsLightConfigFlow(ConfigFlow, domain=DOMAIN):
         host = import_data[CONF_HOST]
         token = import_data[CONF_TOKEN]
 
+        # Already imported: don't contact the lamp, it may be powered off.
+        self._async_abort_entries_match({CONF_HOST: host})
+
         try:
             device_info = await _async_validate(self.hass, host, token)
         except CannotConnect:
