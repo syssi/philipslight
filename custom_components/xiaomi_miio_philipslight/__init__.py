@@ -10,8 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_TOKEN, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
-from homeassistant.helpers.device_registry import DeviceInfo
-from miio import Device, DeviceException
+from miio import Device, DeviceException, DeviceInfo
 
 from .const import CONF_MODEL, DATA_KEY, DOMAIN, SUPPORTED_MODELS
 from .services import async_setup_services
