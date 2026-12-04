@@ -138,7 +138,10 @@ class XiaomiPhilipsLightConfigFlow(ConfigFlow, domain=DOMAIN):
         token = import_data[CONF_TOKEN]
 
         # Already imported: don't contact the lamp, it may be powered off.
+        # The token also matches entries whose host was changed through
+        # reconfigure while the YAML block still has the old address.
         self._async_abort_entries_match({CONF_HOST: host})
+        self._async_abort_entries_match({CONF_TOKEN: token})
 
         try:
             device_info = await _async_validate(self.hass, host, token)
